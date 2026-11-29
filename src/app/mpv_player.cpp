@@ -219,6 +219,7 @@ void MpvPlayer::load(const QString& url, const QVariantMap& headers, double star
 
     loading_ = true;
     eof_ = false;
+    seek_target_ = -1; // a seek still pending in the previous file must not freeze the position
     position_ = 0;
     duration_ = 0;
     buffered_ = 0;
@@ -285,14 +286,8 @@ void MpvPlayer::seek(double seconds) {
     const QByteArray t = QByteArray::number(seconds, 'f', 3);
     const char* cmd[] = {"seek", t.constData(), "absolute", nullptr};
     mpv_command_async(shared_->mpv, 0, cmd);
-    if (backward) {
-        // Re-selecting the video track works around decoders (libopenh264)
-        // that keep stale frames across a backward flush, desyncing A/V
-        const char* off[] = {"set", "vid", "no", nullptr};
-        const char* on[] = {"set", "vid", "auto", nullptr};
-        mpv_command_async(shared_->mpv, 0, off);
-        mpv_command_async(shared_->mpv, 0, on);
-    }
+    // keep-open pauses at the end of the file; rewinding from there resumes
+    if (backward && eof_) setPaused(false);
     seek_target_ = seconds;
     position_ = seconds;
     eof_ = false;
@@ -344,6 +339,7 @@ void MpvPlayer::processEvents() {
             if (e->reason == MPV_END_FILE_REASON_ERROR) {
                 loading_ = false;
                 updateBuffering();
+                qWarning("[MpvPlayer] stream failed: %s", mpv_error_string(e->error));
                 emit loadFailed();
             }
             break;

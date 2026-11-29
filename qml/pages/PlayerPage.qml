@@ -45,7 +45,13 @@ Rectangle {
         }
         osd.show(fullscreen ? "Повний екран" : "Віконний режим")
     }
-    function poke() {
+    // Bars stay up while the mouse rests on them, but only if the mouse brought
+    // them up: keys show them under a cursor that just happens to lie there.
+    property bool pokedByMouse: false
+    readonly property bool barHovered: bottomHover.hovered || topHover.hovered
+    onBarHoveredChanged: if (!barHovered) hideTimer.restart()
+    function poke(byMouse) {
+        pokedByMouse = byMouse === true
         controlsVisible = true
         hideTimer.restart()
     }
@@ -102,7 +108,10 @@ Rectangle {
                 page.session.next()
             }
         }
-        onLoadFailed: osd.show("Потік не відтворюється", 3000)
+        onLoadFailed: {
+            osd.show("Пробую ще раз…", 2000)
+            page.session.streamFailed(mpv.position)
+        }
     }
 
     // Position autosave for "Продовжити"
@@ -120,7 +129,7 @@ Rectangle {
     Timer {
         id: hideTimer
         interval: 2600
-        onTriggered: page.controlsVisible = (bottomHover.hovered || topHover.hovered)
+        onTriggered: page.controlsVisible = page.pokedByMouse && page.barHovered
     }
 
     // Single click toggles pause, double click toggles fullscreen
@@ -136,7 +145,7 @@ Rectangle {
         acceptedButtons: Qt.LeftButton
         property point last
         onPositionChanged: e => {
-            if (Math.abs(e.x - last.x) + Math.abs(e.y - last.y) > 3) page.poke()
+            if (Math.abs(e.x - last.x) + Math.abs(e.y - last.y) > 3) page.poke(true)
             last = Qt.point(e.x, e.y)
         }
         onClicked: clickTimer.restart()
@@ -212,7 +221,16 @@ Rectangle {
         opacity: page.showControls ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.durMed } }
-        HoverHandler { id: topHover }
+        HoverHandler {
+            id: topHover
+            property point last
+            // Buttons swallow hover moves, so watch the pointer here too
+            onPointChanged: {
+                const p = point.scenePosition
+                if (hovered && Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > 3) page.poke(true)
+                last = p
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -296,7 +314,15 @@ Rectangle {
         opacity: page.showControls ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.durMed } }
-        HoverHandler { id: bottomHover }
+        HoverHandler {
+            id: bottomHover
+            property point last
+            onPointChanged: {
+                const p = point.scenePosition
+                if (hovered && Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > 3) page.poke(true)
+                last = p
+            }
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -331,7 +357,7 @@ Rectangle {
                     position: mpv.position
                     duration: mpv.duration
                     buffered: mpv.buffered
-                    onSeekRequested: s => { mpv.seek(s); page.poke() }
+                    onSeekRequested: s => { mpv.seek(s); page.poke(true) }
                 }
                 Text {
                     text: Theme.formatTime(mpv.duration)

@@ -7,6 +7,7 @@ import QtQuick
 //                   resume (details of row 0, logs the resume state, presses the main button, logs the player position)
 //                   rewatch (plays row 0 to 95%, logs "watched", then resets the title's progress and logs again)
 //                   history (filter -> details -> settings, then back x2, forward x2; logs each step)
+//                   hide (plays row 0, seeks with seekBy, logs whether the controls hide)
 //                   count (logs how many titles the catalog holds after 15 s)
 Item {
     readonly property var parts: devAction.split(":")
@@ -17,6 +18,11 @@ Item {
         interval: 2500
         running: true
         onTriggered: {
+            if (what === "hide") {
+                window.openDetails(0)
+                hideStep.start()
+                return
+            }
             if (what === "count") {
                 countLog.start()
                 return
@@ -104,6 +110,29 @@ Item {
         }
     }
     property bool reopened: false
+    Timer {
+        id: hideStep
+        interval: 7000
+        property int step: 0
+        function log(tag) {
+            const p = player.item
+            if (!p) return
+            const m = p.mpvPlayer
+            console.log("[hide] " + tag + ": pos=" + m.position.toFixed(1) + "/" + Math.round(m.duration) + " buf=" + Math.round(m.buffered)
+                        + " paused=" + m.paused + " buffering=" + m.buffering + " ep=" + p.session.index + " err=" + p.session.error
+                        + " shown=" + p.showControls + " hovered=" + p.barHovered + " mouse=" + p.pokedByMouse)
+        }
+        onTriggered: {
+            if (step === 0) { browse.currentItem.play(0); interval = 1000 }
+            else {
+                if (step === 15) { player.item.seekBy(10); player.item.seekBy(10) }
+                if (step === 26) player.item.seekBy(-10)
+                if (step === 36) player.item.mpvPlayer.seek(player.item.mpvPlayer.duration - 100)
+                log(step)
+            }
+            if (++step < 46) restart()
+        }
+    }
     Timer {
         id: countLog
         interval: 12500

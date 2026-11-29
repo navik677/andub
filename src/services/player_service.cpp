@@ -112,9 +112,9 @@ bool PlayerService::play_external(const Quality& quality, const std::string& ani
         std::ofstream f(input_conf);
         f << "# Anime shortcuts\n"
           << "s show-text \"Пропуск опенінгу (+85с)\" ; seek 85\n"
-          << "S show-text \"Повернення (-85с)\" ; seek -85 ; set vid no ; set vid auto\n"
+          << "S show-text \"Повернення (-85с)\" ; seek -85\n"
           << "RIGHT seek 10\n"
-          << "LEFT seek -10 ; set vid no ; set vid auto\n"
+          << "LEFT seek -10\n"
           << "UP add volume 5\n"
           << "DOWN add volume -5\n"
           << "SPACE cycle pause\n"
