@@ -6,6 +6,9 @@ import Andub
 Item {
     id: page
     signal openAnime(int row)
+    signal openRecent(string key, bool play)
+    // Front page: nothing searched or filtered, so the watched rows are shown
+    readonly property bool frontPage: !favorites && Catalog.query === "" && Catalog.activeFilterCount === 0
 
     readonly property bool favorites: Catalog.favoritesMode
     readonly property bool narrow: width < 860
@@ -24,7 +27,7 @@ Item {
         }
         function onGenerationChanged() {
             page.entranceStart = Date.now()
-            grid.contentY = grid.originY
+            grid.toTop()
             if (Catalog.results.count > 0 && !page.ambientPoster)
                 page.ambientPoster = grid.posterAt(0)
         }
@@ -279,6 +282,7 @@ Item {
         cellWidth: Math.floor((width - leftMargin - rightMargin) / columns)
         cellHeight: Math.round((cellWidth - gap) * 1.45) + 78 + gap
 
+        function toTop() { contentY = originY - topMargin }
         function posterAt(row) {
             const item = itemAtIndex(row)
             return item ? item.posterUrl : ""
@@ -289,7 +293,7 @@ Item {
         // there is nothing to scroll and the check must run on its own.
         function maybeLoadMore() {
             if (Catalog.hasMore && !Catalog.loading && !Catalog.loadingMore
-                    && contentY + height > contentHeight - cellHeight * 2)
+                    && contentY - originY + height > contentHeight - cellHeight * 2)
                 Catalog.loadMore()
         }
         onContentYChanged: maybeLoadMore()
@@ -298,6 +302,45 @@ Item {
         Connections {
             target: Catalog
             function onStateChanged() { Qt.callLater(grid.maybeLoadMore) }
+        }
+
+        header: Item {
+            width: grid.width - grid.leftMargin - page.side
+            height: page.frontPage && rows.implicitHeight > 0 ? rows.implicitHeight + 26 : 0
+            clip: height === 0   // not "visible": a hidden layout measures zero and would stay hidden
+            ColumnLayout {
+                id: rows
+                width: parent.width
+                spacing: 22
+                RecentRow {
+                    Layout.fillWidth: true
+                    title: "Продовжити перегляд"
+                    model: Recent.continueWatching
+                    onPicked: key => page.openRecent(key, true)
+                    onRemoved: key => Recent.remove(key)
+                }
+                RecentRow {
+                    Layout.fillWidth: true
+                    title: "Ви дивились"
+                    resumable: false
+                    model: Recent.watched
+                    onPicked: key => page.openRecent(key, false)
+                    onRemoved: key => Recent.remove(key)
+                }
+                Text {
+                    visible: Recent.continueWatching.length + Recent.watched.length > 0
+                    text: "Усі тайтли"
+                    color: Theme.text
+                    font.pixelSize: Theme.fontXl
+                    font.weight: Font.Bold
+                }
+            }
+            // The header appears or grows above the first row: keep the top in view
+            property real lastHeight: 0
+            onHeightChanged: {
+                if (grid.contentY <= -lastHeight + 40) Qt.callLater(grid.toTop)
+                lastHeight = height
+            }
         }
 
         delegate: Item {
@@ -409,7 +452,7 @@ Item {
         searchDebounce.stop()
         search.text = ""
         filterPanel.close()
-        grid.contentY = grid.originY
+        grid.toTop()
         Catalog.goHome()
     }
 }

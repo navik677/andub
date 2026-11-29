@@ -1,6 +1,7 @@
 #include "player_session.hpp"
 #include <algorithm>
 #include "notifier.hpp"
+#include "recent.hpp"
 #include "../services/history_manager.hpp"
 #include "../services/player_service.hpp"
 #include <QtConcurrent/QtConcurrentRun>
@@ -149,6 +150,12 @@ void PlayerSession::reportPosition(int index, double position, double duration) 
         if (watched_.insert(index).second) {
             HistoryManager::mark_watched(anime_.provider, anime_.id, ep.number);
             HistoryManager::clear_progress(anime_.provider, anime_.id, ep.number);
+            RecentEntry r;
+            r.anime = anime_;
+            r.total = count();
+            r.finished = index + 1 >= count();
+            r.episode = episodes_[static_cast<size_t>(r.finished ? index : index + 1)].number;
+            Recent::instance()->touch(std::move(r));
             emit episodeWatched(index);
         }
         return;
@@ -157,6 +164,13 @@ void PlayerSession::reportPosition(int index, double position, double duration) 
     if (position < 20) return;
     // Keep a few seconds of context when resuming
     HistoryManager::save_progress(anime_.provider, anime_.id, ep.number, std::max(0.0, position - 3), duration);
+    RecentEntry r;
+    r.anime = anime_;
+    r.total = count();
+    r.episode = ep.number;
+    r.position = std::max(0.0, position - 3);
+    r.duration = duration;
+    Recent::instance()->touch(std::move(r));
     emit progressSaved(index, duration > 0 ? position / duration : 0);
 }
 

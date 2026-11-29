@@ -77,6 +77,7 @@ signals:
 
 private:
     void markWatched(int index);
+    void rememberTitle();
     void progressSaved(int index, double fraction);
 
     Anime anime_;

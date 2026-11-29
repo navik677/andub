@@ -101,6 +101,16 @@ ApplicationWindow {
         }
     }
 
+    // A title from the "Продовжити перегляд" rows; play = resume right away
+    function openRecent(key, play) {
+        if (historyIndex >= 0) history[historyIndex].catalog = Catalog.saveState()
+        const d = Recent.openDetails(key)
+        if (d) {
+            browse.push(detailsComponent, { details: d, autoPlay: play })
+            recordHistory()
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -127,6 +137,7 @@ ApplicationWindow {
                     id: catalogPage
                     focus: true
                     onOpenAnime: row => window.openDetails(row)
+                    onOpenRecent: (key, play) => window.openRecent(key, play)
                 }
                 onCurrentItemChanged: if (currentItem) currentItem.forceActiveFocus()
 

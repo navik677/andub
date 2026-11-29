@@ -4,6 +4,7 @@
 #include "notifier.hpp"
 #include "player_session.hpp"
 #include "provider_registry.hpp"
+#include "recent.hpp"
 #include "../services/download_service.hpp"
 #include "../services/favorites_manager.hpp"
 #include "../services/history_manager.hpp"
@@ -104,9 +105,27 @@ void Details::reload() {
         }
         episodes_.reset(std::move(eps), HistoryManager::get_watched_episodes(anime_.provider, anime_.id),
                         std::move(progress));
+        rememberTitle();
         loading_ = false;
         emit loadingChanged();
     });
+}
+
+// Titles watched before recent.json existed (or in an external player) get
+// their row entry when they are opened.
+void Details::rememberTitle() {
+    if (!hasProgress() || episodes_.count() == 0 || Recent::instance()->contains(anime_)) return;
+    const int i = resumeIndex();
+    const auto p = episodes_.progress(i);
+    RecentEntry r;
+    r.anime = anime_;
+    r.total = episodes_.count();
+    r.episode = episodes_.items()[static_cast<size_t>(i)].number;
+    r.position = p.position;
+    r.duration = p.fraction > 0 ? p.position / p.fraction : 0;
+    r.finished = p.position <= 0 && episodes_.isWatched(i);
+    r.updated = p.updated;
+    Recent::instance()->touch(std::move(r));
 }
 
 void Details::toggleFavorite() {
@@ -129,6 +148,7 @@ void Details::progressSaved(int index, double fraction) {
 
 void Details::resetProgress() {
     HistoryManager::reset_title(anime_.provider, anime_.id);
+    Recent::instance()->forget(anime_);
     episodes_.reset(episodes_.items(), {}, {});
 }
 
@@ -161,7 +181,10 @@ void Details::playExternal(int index) {
         }
     }).then(this, [this, index](bool ok) {
         episodes_.setBusy(index, false);
-        if (ok) episodes_.setWatched(index);
+        if (ok) {
+            episodes_.setWatched(index);
+            rememberTitle();
+        }
         else Notifier::post(QStringLiteral("Не вдалося отримати відео для цієї серії"), true);
     });
 }

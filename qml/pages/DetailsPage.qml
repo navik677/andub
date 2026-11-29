@@ -14,6 +14,19 @@ Item {
     readonly property int resume: details.resumeIndex
     readonly property int episodeCount: details.episodes.count
 
+    // Opened from "Продовжити перегляд": start as soon as the episodes are in
+    property bool autoPlay: false
+    function tryAutoPlay() {
+        if (!autoPlay || details.loading || details.episodes.count === 0) return
+        autoPlay = false
+        startEpisode(details.resumeIndex)
+    }
+    Connections {
+        target: page.details
+        function onLoadingChanged() { page.tryAutoPlay() }
+    }
+    Component.onCompleted: tryAutoPlay()
+
     function startEpisode(index) {
         if (Settings.externalPlayer) details.playExternal(index)
         else page.play(index)

@@ -8,6 +8,7 @@ import QtQuick
 //                   rewatch (plays row 0 to 95%, logs "watched", then resets the title's progress and logs again)
 //                   history (filter -> details -> settings, then back x2, forward x2; logs each step)
 //                   hide (plays row 0, seeks with seekBy, logs whether the controls hide)
+//                   recent (plays row 0, seeks, closes, logs the front page rows, continues from the row)
 //                   count (logs how many titles the catalog holds after 15 s)
 Item {
     readonly property var parts: devAction.split(":")
@@ -21,6 +22,11 @@ Item {
             if (what === "hide") {
                 window.openDetails(0)
                 hideStep.start()
+                return
+            }
+            if (what === "recent") {
+                window.openDetails(0)
+                recentStep.start()
                 return
             }
             if (what === "count") {
@@ -110,6 +116,26 @@ Item {
         }
     }
     property bool reopened: false
+    Timer {
+        id: recentStep
+        interval: 7000
+        property int step: 0
+        function log(tag) {
+            console.log("[recent] " + tag + ": continue=" + JSON.stringify(Recent.continueWatching.map(m => [m.title, m.episode, Math.round(m.position), m.fraction.toFixed(2)]))
+                        + " watched=" + Recent.watched.length + " player=" + (player.item ? Math.round(player.item.mpvPlayer.position) : "-"))
+        }
+        onTriggered: {
+            switch (step++) {
+            case 0: log("start"); browse.currentItem.play(0); interval = 8000; break
+            case 1: player.item.mpvPlayer.seek(300); interval = 5000; break
+            case 2: player.item.close(); window.navigate("catalog"); interval = 3000; break
+            case 3: log("after closing at ~300 s"); window.openRecent(Recent.continueWatching[0].key, true); interval = 14000; break
+            case 4: log("continued from the row"); player.item.mpvPlayer.seek(player.item.mpvPlayer.duration * 0.95); interval = 8000; break
+            case 5: log("after 95 %"); player.item.close(); window.navigate("catalog"); return
+            }
+            restart()
+        }
+    }
     Timer {
         id: hideStep
         interval: 7000

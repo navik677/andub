@@ -43,6 +43,7 @@ add_library(andub_core STATIC
     src/services/image_cache.cpp
     src/services/player_service.cpp
     src/services/history_manager.cpp
+    src/services/recent_manager.cpp
     src/services/favorites_manager.cpp
     src/services/download_service.cpp
     src/services/upscaler.cpp
@@ -67,6 +68,7 @@ qt_add_executable(andub WIN32
     src/app/episode_list_model.cpp src/app/episode_list_model.hpp
     src/app/catalog.cpp src/app/catalog.hpp
     src/app/details.cpp src/app/details.hpp
+    src/app/recent.cpp src/app/recent.hpp
     src/app/player_session.cpp src/app/player_session.hpp
     src/app/downloads_model.cpp src/app/downloads_model.hpp
     src/app/settings.cpp src/app/settings.hpp
@@ -117,6 +119,7 @@ qt_add_qml_module(andub
         qml/components/VolumeSlider.qml
         qml/components/ToastHost.qml
         qml/components/YearRange.qml
+        qml/components/RecentRow.qml
         qml/components/FilterPanel.qml
         qml/pages/CatalogPage.qml
         qml/pages/DetailsPage.qml

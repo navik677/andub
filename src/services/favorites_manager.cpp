@@ -1,4 +1,5 @@
 #include "favorites_manager.hpp"
+#include "../models/anime_json.hpp"
 #include "../utils/json.hpp"
 #include "../utils/paths.hpp"
 #include <fstream>
@@ -22,24 +23,7 @@ std::vector<Anime> FavoritesManager::get_favorites() {
 
     std::vector<Anime> list;
     for (size_t i = 0; i < root.size(); ++i) {
-        const auto& item = root[i];
-        Anime a;
-        a.id = item["id"].get_str();
-        a.title_ru = item["title_ru"].get_str();
-        a.title_en = item["title_en"].get_str();
-        a.year = item["year"].get_int();
-        a.provider = item["provider"].get_str();
-        a.poster_url = item["poster_url"].get_str();
-        a.description = item["description"].get_str();
-        a.status = item["status"].get_str();
-
-        auto genres_val = item["genres"];
-        if (genres_val.is_array()) {
-            for (size_t j = 0; j < genres_val.size(); ++j) {
-                a.genres.push_back(genres_val[j].get_str());
-            }
-        }
-        list.push_back(a);
+        list.push_back(anime_from_json(root[i]));
     }
     return list;
 }
@@ -69,21 +53,7 @@ bool FavoritesManager::toggle_favorite(const Anime& anime) {
 
     json::Value root;
     for (const auto& a : list) {
-        json::Value item;
-        item["id"] = a.id;
-        item["title_ru"] = a.title_ru;
-        item["title_en"] = a.title_en;
-        item["year"] = a.year;
-        item["provider"] = a.provider;
-        item["poster_url"] = a.poster_url;
-        item["description"] = a.description;
-        item["status"] = a.status;
-
-        json::Value genres_arr;
-        for (const auto& g : a.genres) genres_arr.push_back(g);
-        item["genres"] = genres_arr;
-
-        root.push_back(item);
+        root.push_back(anime_to_json(a));
     }
 
     std::ofstream out(get_file_path());
