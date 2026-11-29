@@ -452,6 +452,7 @@ void Catalog::fetch(int page) {
             if (client_sort) sort_items(r.items, filter.sort);
             results_.reset(std::move(r.items));
             ++generation_;
+            emit generationChanged();
         } else {
             std::vector<Anime> fresh;
             for (auto& a : r.items) {

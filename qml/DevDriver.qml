@@ -10,6 +10,7 @@ import QtQuick
 //                   hide (plays row 0, seeks with seekBy, logs whether the controls hide)
 //                   recent (plays row 0, seeks, closes, logs the front page rows, continues from the row)
 //                   update (checks GitHub, logs the updater state)
+//                   scroll (scrolls the catalog down in steps, logs the position)
 //                   count (logs how many titles the catalog holds after 15 s)
 Item {
     readonly property var parts: devAction.split(":")
@@ -33,6 +34,10 @@ Item {
             if (what === "update") {
                 Updater.check()
                 updateLog.start()
+                return
+            }
+            if (what === "scroll") {
+                scrollStep.start()
                 return
             }
             if (what === "count") {
@@ -122,6 +127,19 @@ Item {
         }
     }
     property bool reopened: false
+    Timer {
+        id: scrollStep
+        interval: 500
+        property int step: 0
+        onTriggered: {
+            const g = catalogPage.gridView
+            if (step % 2 === 0) g.flick(0, -2200)
+            console.log("[scroll] " + step + ": y=" + Math.round(g.contentY) + " origin=" + Math.round(g.originY) + " h=" + Math.round(g.contentHeight)
+                        + " header=" + (g.headerItem ? Math.round(g.headerItem.height) : "-") + " count=" + Catalog.results.count
+                        + " gen=" + Catalog.generation + " more=" + Catalog.loadingMore)
+            if (++step < 44) restart()
+        }
+    }
     Timer {
         id: updateLog
         interval: 8000

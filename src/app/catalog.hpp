@@ -35,7 +35,9 @@ class Catalog : public QObject {
     Q_PROPERTY(bool loading READ loading NOTIFY stateChanged)
     Q_PROPERTY(bool loadingMore READ loadingMore NOTIFY stateChanged)
     Q_PROPERTY(bool hasMore READ hasMore NOTIFY stateChanged)
-    Q_PROPERTY(int generation READ generation NOTIFY stateChanged)
+    // Own signal: QML scrolls to the top on it, and stateChanged also fires for
+    // every page loaded while scrolling
+    Q_PROPERTY(int generation READ generation NOTIFY generationChanged)
 
     // Filters. Enum values: see SortOrder / Kind / Airing / Season in catalog_filter.hpp
     Q_PROPERTY(QVariantList genres READ genres CONSTANT)            // [{label, value}]
@@ -120,6 +122,7 @@ signals:
     void filterChanged();
     void supportChanged();
     void stateChanged();
+    void generationChanged();
 
 private:
     Catalog();
