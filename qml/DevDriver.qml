@@ -63,7 +63,7 @@ Item {
             }
             if (what === "filters" || what === "filtered") {
                 if (arg !== "") Catalog.providerIndex = parseInt(arg)
-                if (what === "filters") catalogPage.openFilters()
+                if (what === "filters") { catalogPage.openFilters(); Catalog.selectedGenres = ["Комедия"] }
                 else {
                     Catalog.sort = 2
                     Catalog.selectedGenres = ["Комедия"]

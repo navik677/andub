@@ -138,6 +138,29 @@ T.Popup {
                 y: 12
                 spacing: 26
 
+                // Shortcuts to the full list at the bottom; both show the same selection
+                Section {
+                    title: "Популярні жанри"
+                    hint: panel.support.genresMulti ? "" : "лише один жанр"
+                    Flow {
+                        width: parent.width
+                        spacing: 6
+                        Repeater {
+                            // The ten with the most titles in AniLibria's catalog (2026-11)
+                            model: ["Экшен", "Комедия", "Фэнтези", "Романтика", "Приключения",
+                                    "Школа", "Драма", "Сёнен", "Сверхъестественное", "Фантастика"]
+                                .map(v => Catalog.genres.find(g => g.value === v)).filter(g => g)
+                            Pick {
+                                required property var modelData
+                                small: true
+                                text: modelData.label
+                                on: Catalog.selectedGenres.indexOf(modelData.value) >= 0
+                                onClicked: Catalog.toggleGenre(modelData.value)
+                            }
+                        }
+                    }
+                }
+
                 Section {
                     title: "Роки"
                     available: panel.support.years > 0
@@ -235,7 +258,7 @@ T.Popup {
                 }
 
                 Section {
-                    title: Catalog.selectedGenres.length ? "Жанри · " + Catalog.selectedGenres.length : "Жанри"
+                    title: Catalog.selectedGenres.length ? "Усі жанри · " + Catalog.selectedGenres.length : "Усі жанри"
                     hint: panel.support.genresMulti ? (Catalog.selectedGenres.length > 1 ? "усі обрані одночасно" : "")
                                                     : "лише один жанр"
                     Flow {
