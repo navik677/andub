@@ -4,11 +4,14 @@
 // verified with the same matches() Catalog uses).
 //
 //   test_browse [provider-name]
+//   test_browse seasons    what follows each title found, per provider; the query (UTF-8) on stdin
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <vector>
 #include "models/catalog_match.hpp"
+#include "services/next_season.hpp"
+#include "services/season_title.hpp"
 #include "providers/anibaza_provider.hpp"
 #include "providers/anidub_provider.hpp"
 #include "providers/anilibria_provider.hpp"
@@ -43,6 +46,24 @@ int main(int argc, char** argv) {
         std::make_shared<AniDubProvider>(),      std::make_shared<AniTubeProvider>(),
         std::make_shared<AnimeVostProvider>(),   std::make_shared<AniStarProvider>(),
     };
+
+    if (argc > 1 && std::strcmp(argv[1], "seasons") == 0) {
+        std::string query;
+        for (int c; (c = std::getchar()) != EOF && c != 10 && c != 13;) query += static_cast<char>(c);
+        for (const auto& p : providers) {
+            std::printf("\n== %s\n", p->display_name().c_str());
+            std::vector<Anime> found;
+            try { found = p->search(query, 12); } catch (...) {}
+            int shown = 0;
+            for (const auto& a : found) {
+                if (++shown > 6) break;
+                const auto t = parse_season_title(a.title_ru);
+                const Anime n = find_next_season(*p, a);
+                std::printf("  %s [s%d p%d] -> %s\n", a.title_ru.c_str(), t.season, t.part, n.id.empty() ? "-" : n.title_ru.c_str());
+            }
+        }
+        return 0;
+    }
 
     std::vector<Case> cases;
     cases.push_back({"no filter", {}});

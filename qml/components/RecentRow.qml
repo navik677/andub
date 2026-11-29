@@ -103,11 +103,13 @@ ColumnLayout {
                     text: {
                         const m = card.modelData
                         if (!root.resumable) return m.total > 1 ? "Переглянуто · " + m.total + " серій" : "Переглянуто"
+                        if (m.next) return "Наступний сезон"
                         const at = m.position > 0 ? " · " + Theme.formatTime(m.position) : ""
                         return "Серія " + m.episode + at
                     }
-                    color: Theme.textMuted
+                    color: card.modelData.next ? Theme.accent : Theme.textMuted
                     font.pixelSize: Theme.fontSm
+                    font.weight: card.modelData.next ? Font.DemiBold : Font.Normal
                     elide: Text.ElideRight
                 }
                 Text {

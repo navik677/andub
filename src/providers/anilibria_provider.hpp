@@ -15,6 +15,7 @@ public:
     // The catalog API filters and sorts everything on the server
     FilterSupport server_filters() const override { return {true, true, true, true, true, true, true}; }
     MetaSupport list_meta() const override { return {true, false, true, true, true, true, true}; }
+    std::optional<Anime> known_sequel(const Anime& anime) override;
     std::vector<Episode> get_episodes(const Anime& anime) override;
     Stream get_stream(const Anime& anime, const Episode& episode) override;
 

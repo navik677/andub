@@ -44,6 +44,7 @@ add_library(andub_core STATIC
     src/services/player_service.cpp
     src/services/history_manager.cpp
     src/services/recent_manager.cpp
+    src/services/next_season.cpp
     src/services/favorites_manager.cpp
     src/services/download_service.cpp
     src/services/upscaler.cpp

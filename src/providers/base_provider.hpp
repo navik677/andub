@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <optional>
 #include "../models/anime.hpp"
 #include "../models/episode.hpp"
 #include "../models/stream.hpp"
@@ -30,6 +31,9 @@ public:
     virtual MetaSupport list_meta() const { return {}; }
     virtual std::vector<Episode> get_episodes(const Anime& anime) = 0;
     virtual Stream get_stream(const Anime& anime, const Episode& episode) = 0;
+    // The title that continues this one, for sources that know it. nullopt: the
+    // source can't tell (ask by title); an Anime without an id: nothing follows.
+    virtual std::optional<Anime> known_sequel(const Anime&) { return std::nullopt; }
     virtual Anime get_details(const Anime& anime) { return anime; }
 };
 

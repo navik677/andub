@@ -178,6 +178,7 @@ ApplicationWindow {
                     window.recordHistory()
                 }
             }
+            onOpenNextSeason: key => window.openRecent(key, false)
             onPlay: index => {
                 const s = details.createSession(index)
                 if (s) player.open(s)
@@ -199,6 +200,7 @@ ApplicationWindow {
         }
         sourceComponent: PlayerPage {
             session: player.session
+            onOpenNextSeason: key => Qt.callLater(() => window.openRecent(key, true))
             onClosed: {
                 player.active = false
                 player.session = null

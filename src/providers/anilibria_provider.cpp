@@ -160,6 +160,32 @@ std::vector<Anime> AnilibriaProvider::browse(const std::string& query, int limit
     return results;
 }
 
+// The site's own franchise order; only TV series continue a series
+std::optional<Anime> AnilibriaProvider::known_sequel(const Anime& anime) {
+    auto resp = http::Client::get(api_base + "/anime/franchises/release/" + anime.id);
+    if (!resp.success()) return std::nullopt;
+    const auto root = json::Value::parse(resp.body);
+    if (!root.is_array() || root.size() == 0) return std::nullopt;
+    const auto releases = root[0]["franchise_releases"];
+    int current = -1;
+    for (size_t i = 0; i < releases.size(); ++i) {
+        if (std::to_string(releases[i]["release"]["id"].get_int()) == anime.id) current = releases[i]["sort_order"].get_int();
+    }
+    if (current < 0) return std::nullopt;
+    Anime best;
+    int best_order = 0;
+    for (size_t i = 0; i < releases.size(); ++i) {
+        const int order = releases[i]["sort_order"].get_int();
+        if (order <= current || (!best.id.empty() && order >= best_order)) continue;
+        Anime a = parse_anime_item(releases[i]["release"]);
+        // Web shorts and specials in between are side stories
+        if (a.kind != Kind::TV && !(a.kind == Kind::ONA && anime.kind == Kind::ONA)) continue;
+        best = std::move(a);
+        best_order = order;
+    }
+    return best;
+}
+
 std::vector<Episode> AnilibriaProvider::get_episodes(const Anime& anime) {
     std::string url = api_base + "/anime/releases/" + anime.id;
     auto resp = http::Client::get(url);

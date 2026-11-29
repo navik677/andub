@@ -23,6 +23,7 @@ class PlayerSession : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("Created by Details.createSession()")
 
+    Q_PROPERTY(QString key READ key CONSTANT)   // Recent.nextFor(key)
     Q_PROPERTY(QString animeTitle READ animeTitle CONSTANT)
     Q_PROPERTY(QString episodeTitle READ episodeTitle NOTIFY indexChanged)
     Q_PROPERTY(int index READ index NOTIFY indexChanged)
@@ -38,6 +39,7 @@ public:
     PlayerSession(Anime anime, std::vector<Episode> episodes, int index,
                   std::shared_ptr<BaseProvider> provider, QObject* parent = nullptr);
 
+    QString key() const { return QString::fromStdString(anime_.provider + ":" + anime_.id); }
     QString animeTitle() const;
     QString episodeTitle() const;
     int index() const { return index_; }

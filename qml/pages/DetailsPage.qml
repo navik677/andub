@@ -8,6 +8,9 @@ Item {
     required property Details details
     signal back()
     signal play(int index)
+    signal openNextSeason(string key)
+    // The season after this one, once this one is finished
+    readonly property var nextSeason: Recent.revision >= 0 ? Recent.nextFor(details.key) : ({})
 
     readonly property bool narrow: width < 860
     readonly property int side: width >= 1280 ? 48 : (narrow ? 18 : 32)
@@ -199,6 +202,14 @@ Item {
                         TapHandler { onTapped: synopsis.expanded = !synopsis.expanded }
                     }
 
+                    AppButton {
+                        Layout.topMargin: 18
+                        visible: page.nextSeason.key !== undefined
+                        kind: "secondary"
+                        iconName: "skip-forward"
+                        text: "Наступний сезон: " + (page.nextSeason.title || "")
+                        onClicked: page.openNextSeason(page.nextSeason.key)
+                    }
                     RowLayout {
                         Layout.topMargin: 22
                         spacing: 10

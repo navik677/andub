@@ -18,6 +18,7 @@ class Details : public QObject {
     QML_ELEMENT
     QML_UNCREATABLE("Created by Catalog.openDetails()")
 
+    Q_PROPERTY(QString key READ key CONSTANT)   // Recent.nextFor(key)
     Q_PROPERTY(QString title READ title NOTIFY infoChanged)
     Q_PROPERTY(QString titleEn READ titleEn NOTIFY infoChanged)
     Q_PROPERTY(QString description READ description NOTIFY infoChanged)
@@ -42,6 +43,7 @@ class Details : public QObject {
 public:
     Details(Anime anime, std::shared_ptr<BaseProvider> provider, QObject* parent = nullptr);
 
+    QString key() const { return QString::fromStdString(anime_.provider + ":" + anime_.id); }
     QString title() const;
     QString titleEn() const;
     QString description() const { return QString::fromStdString(anime_.description); }

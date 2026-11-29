@@ -11,6 +11,7 @@ import QtQuick
 //                   recent (plays row 0, seeks, closes, logs the front page rows, continues from the row)
 //                   update (checks GitHub, logs the updater state)
 //                   scroll (scrolls the catalog down in steps, logs the position)
+//                   season (plays the last episode of the first search hit for the title below to its end, logs the suggestion)
 //                   count (logs how many titles the catalog holds after 15 s)
 Item {
     readonly property var parts: devAction.split(":")
@@ -38,6 +39,11 @@ Item {
             }
             if (what === "scroll") {
                 scrollStep.start()
+                return
+            }
+            if (what === "season") {
+                Catalog.query = "Операция: Семейка Ёдзакура"
+                seasonStep.start()
                 return
             }
             if (what === "count") {
@@ -127,6 +133,36 @@ Item {
         }
     }
     property bool reopened: false
+    Timer {
+        id: seasonStep
+        interval: 7000
+        property int step: 0
+        function log(tag) {
+            const d = browse.currentItem.details
+            console.log("[season] " + tag + ": page=" + (d ? d.title : "-") + " next=" + (d ? JSON.stringify(browse.currentItem.nextSeason.title) : "-")
+                        + " card=" + (player.item ? player.item.finished + "/" + player.item.nextSeason.title : "-")
+                        + " row=" + JSON.stringify(Recent.continueWatching.map(m => [m.title, m.next])) + " watched=" + Recent.watched.length)
+        }
+        onTriggered: {
+            switch (step++) {
+            case 0: {
+                let row = 0
+                for (let i = 0; i < Catalog.results.count; ++i) {
+                    const t = Catalog.results.data(Catalog.results.index(i, 0), 258)
+                    if (t === "Операция: Семейка Ёдзакура") row = i
+                }
+                window.openDetails(row); interval = 6000; break
+            }
+            case 1: browse.currentItem.play(browse.currentItem.episodeCount - 1); interval = 9000; break
+            case 2: player.item.mpvPlayer.seek(player.item.mpvPlayer.duration - 4); interval = 14000; break
+            case 3: log("at the end"); player.item.close(); interval = 1500; break
+            case 4: log("title page"); window.openRecent("next:" + browse.currentItem.details.key, false); interval = 6000; break
+            case 5: log("opened the next season"); window.navigate("catalog"); interval = 2500; break
+            case 6: log("front page"); return
+            }
+            restart()
+        }
+    }
     Timer {
         id: scrollStep
         interval: 500

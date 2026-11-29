@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include "models/catalog_match.hpp"
+#include "services/season_title.hpp"
 #include "services/update_info.hpp"
 
 using namespace anime;
@@ -140,6 +141,61 @@ int main() {
         CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", "sha256:" + hash, ",\"prerelease\":true"), "2.4.1", prefix).valid());
         CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", "sha256:" + hash), "9.0.0", prefix).valid());
         CHECK(!parse_release("{\"message\":\"Not Found\"}", "2.4.1", prefix).valid());
+    }
+
+    // --- season marks in titles
+    {
+        struct T { const char* title; const char* base; int season, part; };
+        const T cases[] = {
+            {"Операция: Семейка Ёдзакура", "операция семейка едзакура", 1, 1},
+            {"Операция: Семейка Ёдзакура 2", "операция семейка едзакура", 2, 1},
+            {"Операция: Семейка Ёдзакура 2. Часть 2", "операция семейка едзакура", 2, 2},
+            {"Операция: Семейка Ёдзакура [ТВ-2, часть 2]", "операция семейка едзакура", 2, 2},
+            {"Титосэ в бутылке [ТВ-2]", "титосэ в бутылке", 2, 1},
+            {"Титосэ в бутылке [ТВ-1]", "титосэ в бутылке", 1, 1},
+            {"Ледяная стена (второй сезон)", "ледяная стена", 2, 1},
+            {"Вечная воля (четвёртый сезон) [1-3 из 12]", "вечная воля", 4, 1},
+            {"Ледяная стена 2 Сезон", "ледяная стена", 2, 1},
+            {"Наруто: Ураганні хроніки 2 сезон", "наруто ураганні хроніки", 2, 1},
+            {"Магістр диявольського культу (другий сезон)", "магістр диявольського культу", 2, 1},
+            {"Yozakura-san Chi no Daisakusen 2nd Season Part 2", "yozakura san chi no daisakusen", 2, 2},
+            {"Mushoku Tensei Season 2", "mushoku tensei", 2, 1},
+            {"Overlord IV", "overlord", 4, 1},
+            {"Ранма 1/2 (2024) 3", "ранма 1 2 2024", 3, 1},
+            {"Ранма 1/2", "ранма 1 2", 1, 1},
+            {"86", "86", 1, 1},
+            {"Моб Психо 100", "моб психо 100", 1, 1},
+            {"Моб Психо 100 2", "моб психо 100 2", 1, 1}, // unsure -> not a season
+            {"Стальной алхимик", "стальной алхимик", 1, 1},
+            {"Вторая часть моей жизни", "моей жизни", 1, 2}, // mark at the start: base differs from any sequel's
+        };
+        for (const auto& c : cases) {
+            const auto r = parse_season_title(c.title);
+            if (r.base.toStdString() != c.base || r.season != c.season || r.part != c.part) {
+                std::printf("FAIL season '%s' -> '%s' s%d p%d\n", c.title, r.base.toStdString().c_str(), r.season, r.part);
+                ++failures;
+            }
+        }
+        auto t = [](const char* id, const char* ru, const char* en = "", Kind k = Kind::TV) {
+            Anime a;
+            a.id = id; a.title_ru = ru; a.title_en = en; a.kind = k;
+            return a;
+        };
+        const std::vector<Anime> list = {
+            t("3", "Клинок [ТВ-3]"), t("2b", "Клинок [ТВ-2, часть 2]"), t("2", "Клинок [ТВ-2]"), t("1", "Клинок [ТВ-1]"),
+            t("m", "Клинок 2", "", Kind::Movie), t("x", "Клинок судьбы 2"),
+        };
+        auto next = [&](const Anime& a) { const int i = pick_next_season(a, list); return i < 0 ? std::string() : list[static_cast<size_t>(i)].id; };
+        CHECK(next(list[3]) == "2");
+        CHECK(next(list[2]) == "2b");
+        CHECK(next(list[1]) == "3");
+        CHECK(next(list[0]).empty());
+        CHECK(next(t("y", "Клинок судьбы")) == "x");
+        CHECK(next(t("z", "Другое")).empty());
+        // the mark may be in only one of the two titles
+        CHECK(pick_next_season(t("a", "Герой", "Hero"), {t("b", "Герой", "Hero 2nd Season")}) == 0);
+        // a skipped season is not a continuation
+        CHECK(pick_next_season(t("a", "Герой"), {t("c", "Герой 3")}) == -1);
     }
 
     if (failures) {

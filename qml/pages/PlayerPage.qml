@@ -7,6 +7,10 @@ Rectangle {
     id: page
     required property PlayerSession session
     signal closed()
+    signal openNextSeason(string key)
+    // Played the last episode to its end
+    property bool finished: false
+    readonly property var nextSeason: Recent.revision >= 0 ? Recent.nextFor(session.key) : ({})
 
     color: "black"
     focus: true
@@ -92,6 +96,7 @@ Rectangle {
         function onStreamReady(url, headers, start) {
             mpv.load(url, headers, start)
             page.playingIndex = page.session.index
+            page.finished = false
             if (start > 1) osd.show("Продовжуємо з " + Theme.formatTime(start), 2500)
         }
         // Still the previous episode's video at this point: keep its position
@@ -106,6 +111,8 @@ Rectangle {
             if (page.session.hasNext) {
                 osd.show("Наступна серія")
                 page.session.next()
+            } else {
+                page.finished = true
             }
         }
         onLoadFailed: {
@@ -210,6 +217,70 @@ Rectangle {
         }
         Timer { id: osdTimer; onTriggered: osdFade.start() }
         NumberAnimation { id: osdFade; target: osd; property: "opacity"; to: 0; duration: 220 }
+    }
+
+    // Season finished: offer the next one
+    Rectangle {
+        id: nextCard
+        anchors.centerIn: parent
+        visible: page.finished && page.nextSeason.key !== undefined
+        width: Math.min(440, page.width - 48)
+        height: nextRow.implicitHeight + 32
+        radius: Theme.radiusXl
+        color: Qt.rgba(0.06, 0.06, 0.07, 0.92)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.14)
+        MouseArea { anchors.fill: parent }   // clicks here don't toggle pause
+        RowLayout {
+            id: nextRow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 16
+            spacing: 16
+            RoundedImage {
+                Layout.preferredWidth: 90
+                Layout.preferredHeight: 130
+                source: Theme.poster(page.nextSeason.poster || "")
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    text: "Сезон завершено. Далі:"
+                    color: Qt.rgba(1, 1, 1, 0.7)
+                    font.pixelSize: Theme.fontSm
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: page.nextSeason.title || ""
+                    color: "#ffffff"
+                    font.pixelSize: Theme.fontLg
+                    font.weight: Font.Bold
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                }
+                RowLayout {
+                    Layout.topMargin: 8
+                    spacing: 8
+                    AppButton {
+                        compact: true
+                        kind: "primary"
+                        iconName: "play-fill"
+                        text: "Дивитись"
+                        onClicked: { const k = page.nextSeason.key; page.close(); page.openNextSeason(k) }
+                    }
+                    AppButton {
+                        compact: true
+                        kind: "ghost"
+                        foreground: "#ffffff"
+                        text: "Не зараз"
+                        onClicked: page.finished = false
+                    }
+                }
+            }
+        }
     }
 
     // Top bar
