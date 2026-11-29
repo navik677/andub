@@ -63,8 +63,19 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
+      # What the app's updater reads (src/services/update_info.hpp)
+      - name: Write update.json
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases"
+          hash=$(sha256sum Andub-Windows-Setup/Andub-Setup-x86_64.exe | cut -d' ' -f1)
+          jq -n --arg version "${GITHUB_REF_NAME#v}" --arg sha256 "$hash" \
+            --arg url "$base/download/${GITHUB_REF_NAME}/Andub-Setup-x86_64.exe" \
+            --arg page "$base/tag/${GITHUB_REF_NAME}" \
+            '{version: $version, url: $url, sha256: $sha256, page: $page}' > update.json
+          cat update.json
       - uses: softprops/action-gh-release@v2
         with:
           files: |
             Andub-Windows-Setup/Andub-Setup-x86_64.exe
             Andub-Windows-Portable/Andub-Windows-x86_64.zip
+            update.json

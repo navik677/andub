@@ -1,9 +1,11 @@
 #pragma once
 
-// Reading a GitHub "latest release" reply: is it newer, and which file to get.
+// Reading update.json of the latest release (or GitHub's API reply for it): is
+// it newer, and which file to get.
 
 #include <algorithm>
 #include <cctype>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "../utils/json.hpp"
@@ -43,6 +45,31 @@ inline bool newer_version(const std::string& candidate, const std::string& curre
     return !a.empty() && !b.empty() && a > b;
 }
 
+// Lowercased when it is a SHA-256 in hex, else empty
+inline std::string clean_sha256(std::string h) {
+    std::transform(h.begin(), h.end(), h.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const bool hex = std::all_of(h.begin(), h.end(), [](unsigned char c) { return std::isxdigit(c); });
+    return hex && h.size() == 64 ? h : std::string();
+}
+
+// update.json, written by CI next to the installer:
+// {"version": "2.6.1", "url": "...", "sha256": "...", "page": "..."}
+inline UpdateInfo parse_manifest(const std::string& body, const std::string& current, const std::string& url_prefix) {
+    UpdateInfo info;
+    const auto root = json::Value::parse(body);
+    // Some other page (a Wi-Fi login, say) must not pass for "up to date"
+    if (!root.is_object() || root["version"].get_str().empty()) throw std::runtime_error("not an update manifest");
+    if (!newer_version(root["version"].get_str(), current)) return info;
+    info.version = root["version"].get_str();
+    info.page = root["page"].get_str();
+    const std::string url = root["url"].get_str(), hash = clean_sha256(root["sha256"].get_str());
+    if (url.rfind(url_prefix, 0) == 0 && !hash.empty()) {
+        info.url = url;
+        info.sha256 = hash;
+    }
+    return info;
+}
+
 inline UpdateInfo parse_release(const std::string& body, const std::string& current, const std::string& url_prefix) {
     const std::string asset_name = "Andub-Setup-x86_64.exe";
     UpdateInfo info;
@@ -58,10 +85,8 @@ inline UpdateInfo parse_release(const std::string& body, const std::string& curr
         const std::string url = assets[i]["browser_download_url"].get_str();
         std::string digest = assets[i]["digest"].get_str();
         if (url.rfind(url_prefix, 0) != 0 || digest.rfind("sha256:", 0) != 0) continue;
-        digest = digest.substr(7);
-        std::transform(digest.begin(), digest.end(), digest.begin(), [](unsigned char c) { return std::tolower(c); });
-        const bool hex = std::all_of(digest.begin(), digest.end(), [](unsigned char c) { return std::isxdigit(c); });
-        if (!hex || digest.size() != 64) continue;
+        digest = clean_sha256(digest.substr(7));
+        if (digest.empty()) continue;
         info.url = url;
         info.sha256 = digest;
     }

@@ -141,6 +141,19 @@ int main() {
         CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", "sha256:" + hash, ",\"prerelease\":true"), "2.4.1", prefix).valid());
         CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", "sha256:" + hash), "9.0.0", prefix).valid());
         CHECK(!parse_release("{\"message\":\"Not Found\"}", "2.4.1", prefix).valid());
+        auto manifest = [&](const std::string& v, const std::string& url, const std::string& h) {
+            return "{\"version\":\"" + v + "\",\"url\":\"" + url + "\",\"sha256\":\"" + h + "\",\"page\":\"p\"}";
+        };
+        const std::string good = prefix + "v9.0.0/Andub-Setup-x86_64.exe";
+        CHECK(parse_manifest(manifest("9.0.0", good, hash), "2.6.0", prefix).installable());
+        CHECK(!parse_manifest(manifest("2.6.0", good, hash), "2.6.0", prefix).valid());
+        CHECK(!parse_manifest(manifest("9.0.0", "https://evil.example/a.exe", hash), "2.6.0", prefix).installable());
+        CHECK(!parse_manifest(manifest("9.0.0", good, "zz"), "2.6.0", prefix).installable());
+        for (const char* other : {"<html>not json</html>", "{}", "[]", ""}) {
+            bool thrown = false;
+            try { parse_manifest(other, "2.6.0", prefix); } catch (...) { thrown = true; }
+            CHECK(thrown);
+        }
     }
 
     // --- season marks in titles

@@ -17,6 +17,9 @@
 
 namespace anime::app {
 
+// A plain download, not counted against the API's 60 requests an hour per
+// address, which anything else on the network can use up
+static constexpr auto MANIFEST_URL = "https://github.com/navik677/andub/releases/latest/download/update.json";
 static constexpr auto API_URL = "https://api.github.com/repos/navik677/andub/releases/latest";
 static constexpr auto DOWNLOAD_PREFIX = "https://github.com/navik677/andub/releases/download/";
 
@@ -69,9 +72,20 @@ void Updater::check() {
         QString error;
     };
     QtConcurrent::run([current]() -> Result {
+        auto m = http::Client::get(MANIFEST_URL, {{"User-Agent", "Andub/" + current}}, 20);
+        if (m.success()) {
+            try {
+                return {parse_manifest(m.body, current, DOWNLOAD_PREFIX), {}};
+            } catch (...) {
+            }
+        }
+        // Releases before 2.6.1 have no update.json
         auto r = http::Client::get(API_URL, {{"Accept", "application/vnd.github+json"}, {"User-Agent", "Andub/" + current}}, 20);
         if (r.status_code == 404) return {}; // no releases yet
-        if (!r.success()) return {{}, QStringLiteral("GitHub не відповів, спробуйте пізніше")};
+        if (r.status_code == 403 || r.status_code == 429)
+            return {{}, QStringLiteral("GitHub тимчасово обмежив запити з вашої мережі, спробуйте за годину")};
+        if (r.status_code == 0) return {{}, QStringLiteral("Немає зв'язку з GitHub")};
+        if (!r.success()) return {{}, QStringLiteral("GitHub відповів помилкою %1").arg(r.status_code)};
         try {
             return {parse_release(r.body, current, DOWNLOAD_PREFIX), {}};
         } catch (...) {
