@@ -181,6 +181,12 @@ anime::http::Response perform(const std::wstring& method, const std::string& url
     return resp;
 }
 
+// The connection broke (typically a pooled one the server had closed); worth
+// one more try. Timeouts and HTTP errors are not.
+bool dropped(const anime::http::Response& r) {
+    return !r.error.empty() && r.error != "Timeout was reached" && r.error != "URL using bad/illegal format";
+}
+
 // ---- curl.exe fallback for Cloudflare challenges --------------------------
 
 bool is_challenge(const anime::http::Response& r) {
@@ -348,10 +354,16 @@ Response Client::get(const std::string& url, const std::map<std::string, std::st
                      const std::string& cookie_jar) {
     if (use_curl_for(url)) return curl_text(url, nullptr, headers, timeout_sec, cookie_jar);
     std::string out;
-    Response r = perform(L"GET", url, nullptr, headers, timeout_sec, cookie_jar, [&](const char* p, DWORD n) {
+    auto sink = [&](const char* p, DWORD n) {
         out.append(p, n);
         return true;
-    });
+    };
+    Response r = perform(L"GET", url, nullptr, headers, timeout_sec, cookie_jar, sink);
+    if (dropped(r)) {
+        Sleep(400);
+        out.clear();
+        r = perform(L"GET", url, nullptr, headers, timeout_sec, cookie_jar, sink);
+    }
     r.body = std::move(out);
     if (is_challenge(r)) {
         remember_curl_host(url);
@@ -364,10 +376,16 @@ Response Client::post(const std::string& url, const std::string& data, const std
                       int timeout_sec, const std::string& cookie_jar) {
     if (use_curl_for(url)) return curl_text(url, &data, headers, timeout_sec, cookie_jar);
     std::string out;
-    Response r = perform(L"POST", url, &data, headers, timeout_sec, cookie_jar, [&](const char* p, DWORD n) {
+    auto sink = [&](const char* p, DWORD n) {
         out.append(p, n);
         return true;
-    });
+    };
+    Response r = perform(L"POST", url, &data, headers, timeout_sec, cookie_jar, sink);
+    if (dropped(r)) {
+        Sleep(400);
+        out.clear();
+        r = perform(L"POST", url, &data, headers, timeout_sec, cookie_jar, sink);
+    }
     r.body = std::move(out);
     if (is_challenge(r)) {
         remember_curl_host(url);

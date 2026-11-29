@@ -11,6 +11,7 @@
 #include <QQmlEngine>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QFuture>
+#include <QTimer>
 
 namespace anime::app {
 
@@ -92,6 +93,11 @@ void Details::reload() {
     QtConcurrent::run([a = anime_, p = provider_]() -> std::vector<Episode> {
         try { return p->get_episodes(a); } catch (...) { return {}; }
     }).then(this, [this](std::vector<Episode> eps) {
+        if (eps.empty() && ++reload_attempts_ < 2) { // one silent retry: sites hiccup
+            QTimer::singleShot(1200, this, &Details::reload);
+            return;
+        }
+        reload_attempts_ = 0;
         std::map<std::string, EpisodeListModel::Progress> progress;
         for (const auto& [num, p] : HistoryManager::get_progress(anime_.provider, anime_.id)) {
             progress[num] = {p.duration > 0 ? p.position / p.duration : 0, p.position, p.updated};

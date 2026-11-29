@@ -258,6 +258,7 @@ Stream ShizaProjectProvider::get_stream(const Anime& /*anime*/, const Episode& e
         if (!resolved.qualities.empty()) {
             return resolved;
         }
+        return {}; // the iframe page itself is not playable; the session asks again
     }
 
     Stream stream;

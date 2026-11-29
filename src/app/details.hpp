@@ -84,6 +84,7 @@ private:
     EpisodeListModel episodes_;
     bool favorite_ = false;
     bool loading_ = false;
+    int reload_attempts_ = 0;
 };
 
 } // namespace anime::app

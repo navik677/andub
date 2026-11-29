@@ -238,15 +238,7 @@ Stream DreamCastProvider::get_stream(const Anime& anime, const Episode& episode)
         return resolved;
     }
 
-    // Fallback stream
-    Stream stream;
-    Quality q;
-    q.label = "720p";
-    q.url = kodik_url;
-    q.headers["Referer"] = "https://shizaproject.com/";
-    q.headers["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
-    stream.qualities.push_back(std::move(q));
-    return stream;
+    return {}; // the iframe page itself is not playable; the session asks again
 }
 
 } // namespace anime

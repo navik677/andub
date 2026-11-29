@@ -6,6 +6,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 #include <QFuture>
 #include <QThreadPool>
+#include <QTimer>
 
 namespace anime::app {
 
@@ -57,22 +58,55 @@ void PlayerSession::start(int index) {
         if (it != progress.end()) start_at = it->second.position;
     }
 
+    attempt_ = 0;
+    last_url_.clear();
+    resolve(start_at, false);
+}
+
+void PlayerSession::streamFailed(double position) {
+    if (resolving_ || !error_.isEmpty()) return;
+    if (position > 5) resume_at_ = position;
+    if (++attempt_ >= MAX_ATTEMPTS) {
+        error_ = QStringLiteral("Потік не відтворюється");
+        emit stateChanged();
+        return;
+    }
+    resolving_ = true;
+    emit stateChanged();
+    const int req = request_;
+    QTimer::singleShot(700 * attempt_, this, [this, req] {
+        if (req == request_) resolve(resume_at_, attempt_ > 1);
+    });
+}
+
+void PlayerSession::resolve(double start_at, bool alternative) {
+    resume_at_ = start_at;
     const int req = ++request_;
+    const Episode ep = episodes_[static_cast<size_t>(index_)];
     QtConcurrent::run([anime = anime_, ep, prov = provider_]() -> Stream {
         try {
             return prov->get_stream(anime, ep);
         } catch (...) {
             return {};
         }
-    }).then(this, [this, req, start_at](Stream s) {
+    }).then(this, [this, req, alternative](Stream s) {
         if (req != request_) return; // user already switched episodes
-        resolving_ = false;
-        const Quality* q = s.best();
+        const Quality* q = alternative ? s.alternative(last_url_) : nullptr;
+        if (!q) q = s.best();
         if (!q || q->url.empty()) {
+            if (++attempt_ < MAX_ATTEMPTS) { // the site may have hiccuped
+                QTimer::singleShot(700 * attempt_, this, [this, req] {
+                    if (req == request_) resolve(resume_at_, false);
+                });
+                return;
+            }
+            resolving_ = false;
             error_ = QStringLiteral("Не вдалося отримати відео для цієї серії");
             emit stateChanged();
             return;
         }
+        resolving_ = false;
+        last_url_ = q->url;
         std::string url = q->url;
         if (auto p = url.find(":hls:manifest.m3u8"); p != std::string::npos) url = url.substr(0, p);
         QVariantMap headers;
@@ -80,7 +114,7 @@ void PlayerSession::start(int index) {
         quality_ = QString::fromStdString(q->label);
         stream_ = std::move(s);
         emit stateChanged();
-        emit streamReady(QString::fromStdString(url), headers, start_at);
+        emit streamReady(QString::fromStdString(url), headers, resume_at_);
     });
 }
 
@@ -107,6 +141,8 @@ void PlayerSession::openExternal(double position) {
 
 void PlayerSession::reportPosition(int index, double position, double duration) {
     if (index < 0 || index >= count() || position <= 0) return;
+    // A stream that really plays earns its automatic retries back
+    if (index == index_ && position > resume_at_ + 10) attempt_ = 0;
     const Episode& ep = episodes_[static_cast<size_t>(index)];
     const bool near_end = duration > 0 && position >= duration * 0.9;
     if (near_end) {

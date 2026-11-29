@@ -53,6 +53,9 @@ public:
     Q_INVOKABLE void next() { if (hasNext()) start(index_ + 1); }
     Q_INVOKABLE void prev() { if (hasPrev()) start(index_ - 1); }
     Q_INVOKABLE void retry() { start(index_); }
+    // The player could not open (or lost) the stream at `position`: resolve it
+    // again, then try another quality, and only then report an error.
+    Q_INVOKABLE void streamFailed(double position);
     // Hands the current stream to an external mpv window, resuming at `position`.
     Q_INVOKABLE void openExternal(double position);
     // Called by the player every few seconds, on episode switch and on close.
@@ -69,6 +72,12 @@ signals:
     void progressSaved(int index, double fraction);
 
 private:
+    void resolve(double start_at, bool alternative);
+
+    static constexpr int MAX_ATTEMPTS = 3;
+    int attempt_ = 0;         // automatic retries of the current episode
+    double resume_at_ = 0;
+    std::string last_url_;
     Anime anime_;
     std::vector<Episode> episodes_;
     std::shared_ptr<BaseProvider> provider_;

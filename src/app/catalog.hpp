@@ -138,6 +138,7 @@ private:
     bool loading_more_ = false;
     bool has_more_ = false;
     bool favorites_dirty_ = false;
+    bool retried_ = false;   // the empty front page was already asked for again
     int page_ = 1;           // last server page fetched
     int generation_ = 0;
     quint64 seq_ = 0;

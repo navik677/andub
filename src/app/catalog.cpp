@@ -433,6 +433,16 @@ void Catalog::fetch(int page) {
         return r;
     }).then(this, [this, seq, page, filter, server](FetchResult r) {
         if (seq != seq_) return; // superseded by a newer request
+        // A plain front page is never empty: the source hiccuped, ask once more
+        if (page == 1 && r.items.empty() && filter.empty_filters() && query_.trimmed().isEmpty() && !favorites_ &&
+            !retried_) {
+            retried_ = true;
+            QTimer::singleShot(1200, this, [this, seq] {
+                if (seq == seq_) fetch(1);
+            });
+            return;
+        }
+        retried_ = false;
         loading_ = false;
         loading_more_ = false;
         // Sorting by title is always local: no source sorts Cyrillic names reliably

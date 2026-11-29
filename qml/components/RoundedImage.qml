@@ -9,16 +9,25 @@ Item {
     property real radius: Theme.radiusLg
     property size sourceSize: Qt.size(width * 2, height * 2)
     readonly property bool ready: img.status === Image.Ready
+    property int retries: 0
+    onSourceChanged: retries = 0
 
     Image {
         id: img
         anchors.fill: parent
-        source: root.source
+        // The query only makes the URL new for Image; PosterProvider drops it
+        source: root.retries > 0 && root.source.toString() !== "" ? root.source + "?retry=" + root.retries : root.source
+        onStatusChanged: if (status === Image.Error && root.retries < 2) retryTimer.start()
         sourceSize: root.sourceSize
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
         visible: false
+    }
+    Timer {
+        id: retryTimer
+        interval: 2500 * (root.retries + 1)
+        onTriggered: ++root.retries
     }
     Rectangle {
         id: mask

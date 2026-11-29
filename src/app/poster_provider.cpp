@@ -53,7 +53,8 @@ PosterProvider::PosterProvider() : QQuickAsyncImageProvider() {
 
 QQuickImageResponse* PosterProvider::requestImageResponse(const QString& id, const QSize& requestedSize) {
     auto* response = new PosterResponse();
-    const QString url = QUrl::fromPercentEncoding(id.toUtf8());
+    const qsizetype retry = id.lastIndexOf(QLatin1String("?retry=")); // see RoundedImage.qml
+    const QString url = QUrl::fromPercentEncoding((retry >= 0 ? id.left(retry) : id).toUtf8());
     pool_.start([response, url, requestedSize] {
         const std::string path = anime::ImageCache::ensure_image(url.toStdString());
         QImage img = path.empty() ? QImage() : load_scaled(QString::fromStdString(path), requestedSize);
