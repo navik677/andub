@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include "models/catalog_match.hpp"
+#include "services/update_info.hpp"
 
 using namespace anime;
 
@@ -116,6 +117,30 @@ int main() {
     CHECK(list[0].id == "A" && list[1].id == "B");
     sort_items(list, SortOrder::Title);
     CHECK(list[0].id == "A" && list[1].id == "B" && list[2].id == "C");
+
+    // --- updates: only a newer, published release with a hashed installer from our repo
+    CHECK(newer_version("v2.10.0", "2.9.9"));
+    CHECK(newer_version("2.5", "2.4.9"));
+    CHECK(!newer_version("v2.4.1", "2.4.1"));
+    CHECK(!newer_version("v2.4.0", "2.4.1"));
+    CHECK(!newer_version("nightly", "2.4.1"));
+    CHECK(!newer_version("v2.5.0-beta", "2.4.1"));
+    {
+        const std::string prefix = "https://github.com/navik677/andub/releases/download/";
+        const std::string hash(64, 'A');
+        auto release = [&](const std::string& url, const std::string& digest, const std::string& extra = "") {
+            return "{\"tag_name\":\"v9.0.0\",\"html_url\":\"x\"" + extra + ",\"assets\":[{\"name\":\"Andub-Setup-x86_64.exe\","
+                   "\"browser_download_url\":\"" + url + "\",\"digest\":\"" + digest + "\"}]}";
+        };
+        auto ok = parse_release(release(prefix + "v9.0.0/Andub-Setup-x86_64.exe", "sha256:" + hash), "2.4.1", prefix);
+        CHECK(ok.valid() && ok.installable() && ok.version == "9.0.0" && ok.sha256 == std::string(64, 'a'));
+        CHECK(!parse_release(release("https://evil.example/a.exe", "sha256:" + hash), "2.4.1", prefix).installable());
+        CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", ""), "2.4.1", prefix).installable());
+        CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", "sha256:123"), "2.4.1", prefix).installable());
+        CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", "sha256:" + hash, ",\"prerelease\":true"), "2.4.1", prefix).valid());
+        CHECK(!parse_release(release(prefix + "v9.0.0/a.exe", "sha256:" + hash), "9.0.0", prefix).valid());
+        CHECK(!parse_release("{\"message\":\"Not Found\"}", "2.4.1", prefix).valid());
+    }
 
     if (failures) {
         std::printf("%d check(s) failed\n", failures);

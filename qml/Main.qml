@@ -209,6 +209,13 @@ ApplicationWindow {
         onLoaded: item.forceActiveFocus()
     }
 
+    UpdateBanner {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 22
+        z: 5   // under the player, which covers the window
+    }
+
     ToastHost {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom

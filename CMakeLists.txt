@@ -69,6 +69,7 @@ qt_add_executable(andub WIN32
     src/app/catalog.cpp src/app/catalog.hpp
     src/app/details.cpp src/app/details.hpp
     src/app/recent.cpp src/app/recent.hpp
+    src/app/updater.cpp src/app/updater.hpp
     src/app/player_session.cpp src/app/player_session.hpp
     src/app/downloads_model.cpp src/app/downloads_model.hpp
     src/app/settings.cpp src/app/settings.hpp
@@ -120,6 +121,7 @@ qt_add_qml_module(andub
         qml/components/ToastHost.qml
         qml/components/YearRange.qml
         qml/components/RecentRow.qml
+        qml/components/UpdateBanner.qml
         qml/components/FilterPanel.qml
         qml/pages/CatalogPage.qml
         qml/pages/DetailsPage.qml

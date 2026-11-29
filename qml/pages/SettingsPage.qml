@@ -234,7 +234,38 @@ Flickable {
             Divider {}
             SettingRow {
                 label: "Andub " + Settings.version
-                hint: "Відтворення через libmpv, інтерфейс на Qt Quick"
+                hint: {
+                    switch (Updater.state) {
+                    case "checking": return "Перевіряю оновлення…"
+                    case "current": return "Встановлено найновішу версію"
+                    case "downloading": return "Завантажую версію " + Updater.version + "…"
+                    case "ready": return "Версія " + Updater.version + " готова до встановлення"
+                    case "available": return "Є версія " + Updater.version
+                    case "failed": return Updater.error
+                    }
+                    return "Відтворення через libmpv, інтерфейс на Qt Quick"
+                }
+                AppButton {
+                    compact: true
+                    kind: Updater.state === "ready" ? "primary" : "secondary"
+                    enabled: Updater.state !== "checking" && Updater.state !== "downloading"
+                    iconName: Updater.state === "ready" ? "" : "arrow-clockwise"
+                    text: Updater.state === "ready" ? "Оновити й перезапустити"
+                          : Updater.state === "available" ? "Сторінка релізу" : "Перевірити оновлення"
+                    onClicked: Updater.state === "ready" ? Updater.apply()
+                               : Updater.state === "available" ? Updater.openPage() : Updater.check()
+                }
+            }
+            Divider {}
+            SettingRow {
+                label: "Автоматичні оновлення"
+                hint: Updater.installed ? "Нова версія з GitHub завантажується у фоні; встановлення запускаєте ви"
+                                        : "Портативна версія сама не оновлюється, лише повідомляє про нову"
+                Segmented {
+                    model: [{ label: "Увімкнено", value: true }, { label: "Вимкнено", value: false }]
+                    value: Updater.automatic
+                    onActivated: v => Updater.automatic = v
+                }
             }
             Divider {}
             SettingRow {

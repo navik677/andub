@@ -9,6 +9,7 @@ import QtQuick
 //                   history (filter -> details -> settings, then back x2, forward x2; logs each step)
 //                   hide (plays row 0, seeks with seekBy, logs whether the controls hide)
 //                   recent (plays row 0, seeks, closes, logs the front page rows, continues from the row)
+//                   update (checks GitHub, logs the updater state)
 //                   count (logs how many titles the catalog holds after 15 s)
 Item {
     readonly property var parts: devAction.split(":")
@@ -27,6 +28,11 @@ Item {
             if (what === "recent") {
                 window.openDetails(0)
                 recentStep.start()
+                return
+            }
+            if (what === "update") {
+                Updater.check()
+                updateLog.start()
                 return
             }
             if (what === "count") {
@@ -116,6 +122,12 @@ Item {
         }
     }
     property bool reopened: false
+    Timer {
+        id: updateLog
+        interval: 8000
+        onTriggered: console.log("[update] state=" + Updater.state + " version=" + Updater.version + " error=" + Updater.error
+                                 + " installed=" + Updater.installed + " automatic=" + Updater.automatic)
+    }
     Timer {
         id: recentStep
         interval: 7000
