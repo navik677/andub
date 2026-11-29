@@ -36,17 +36,23 @@ function Get-File([string]$Url, [string]$Dest) {
 }
 
 function Expand-7z([string]$Archive, [string]$Dest) {
-    # bsdtar in Windows 10 1803+ / 11 reads 7z archives
+    # 7-Zip where there is one (CI runners); otherwise the bsdtar of Windows 11,
+    # older ones (Windows Server 2022) may not read 7z
     New-Item -ItemType Directory -Force $Dest | Out-Null
-    & "$env:SystemRoot\System32\tar.exe" -xf $Archive -C $Dest
-    if ($LASTEXITCODE -ne 0) { throw "failed to unpack $Archive" }
+    $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
+    if (-not $sevenZip -and (Test-Path "$env:ProgramFiles\7-Zip\7z.exe")) { $sevenZip = "$env:ProgramFiles\7-Zip\7z.exe" }
+    if ($sevenZip) { & $sevenZip x $Archive "-o$Dest" -y | Out-Null }
+    else { & "$env:SystemRoot\System32\tar.exe" -xf $Archive -C $Dest }
+    if ($LASTEXITCODE -ne 0) { throw "failed to unpack $Archive (exit code $LASTEXITCODE)" }
 }
 
 # --- libmpv + mpv.exe -------------------------------------------------------
 $needMpv = $Force -or -not (Test-Path (Join-Path $MpvDir "libmpv.lib")) -or -not (Test-Path (Join-Path $ToolsDir "mpv.exe"))
 if ($needMpv) {
     Write-Host "==> mpv $MpvRelease"
-    $release = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/tags/$MpvRelease"
+    $headers = @{}
+    if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" } # CI: not the shared rate limit
+    $release = Invoke-RestMethod -UseBasicParsing -Headers $headers "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/tags/$MpvRelease"
     # Baseline x86_64 build (the -v3 one needs AVX2)
     $dev = $release.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-\d' } | Select-Object -First 1
     $app = $release.assets | Where-Object { $_.name -match '^mpv-x86_64-\d' } | Select-Object -First 1
