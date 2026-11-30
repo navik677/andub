@@ -12,6 +12,7 @@ import QtQuick
 //                   update (checks GitHub, logs the updater state)
 //                   scroll (scrolls the catalog down in steps, logs the position)
 //                   season (plays the last episode of the first search hit for the title below to its end, logs the suggestion)
+//                   clear (searches, then empties the search field; logs both)
 //                   count (logs how many titles the catalog holds after 15 s)
 Item {
     readonly property var parts: devAction.split(":")
@@ -44,6 +45,11 @@ Item {
             if (what === "season") {
                 Catalog.query = "Операция: Семейка Ёдзакура"
                 seasonStep.start()
+                return
+            }
+            if (what === "clear") {
+                Catalog.query = "токийс"
+                clearStep.start()
                 return
             }
             if (what === "count") {
@@ -223,6 +229,17 @@ Item {
                 log(step)
             }
             if (++step < 46) restart()
+        }
+    }
+    Timer {
+        id: clearStep
+        property int step: 0
+        interval: 5000
+        repeat: true
+        onTriggered: {
+            console.log("[clear] text='" + catalogPage.searchField.text + "' query='" + Catalog.query + "' results=" + Catalog.results.count)
+            if (++step === 1) catalogPage.searchField.reset()
+            else stop()
         }
     }
     Timer {

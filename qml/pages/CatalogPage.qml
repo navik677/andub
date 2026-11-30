@@ -167,6 +167,7 @@ Item {
                 text: Catalog.query
                 onTextEdited: searchDebounce.restart()
                 onAccepted: { searchDebounce.stop(); Catalog.query = text }
+                onCleared: { searchDebounce.stop(); Catalog.query = "" }
             }
         }
 
@@ -447,6 +448,7 @@ Item {
     }
     function focusSearch() { search.forceActiveFocus(); search.selectAll() }
     readonly property alias gridView: grid   // DevDriver
+    readonly property alias searchField: search   // DevDriver
     function openFilters() { filterPanel.open() }
     // Back to the front page of the current source (see Catalog.goHome)
     function goHome() {

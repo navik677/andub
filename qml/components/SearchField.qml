@@ -7,6 +7,9 @@ T.TextField {
     // compact: toolbar field next to a row of chips (raised, with a key hint)
     property bool compact: false
     property string shortcutHint: ""
+    // Emptied with the cross or Escape; clear() itself emits no textEdited
+    signal cleared()
+    function reset() { clear(); cleared() }
 
     implicitHeight: compact ? 38 : 42
     implicitWidth: 360
@@ -92,18 +95,19 @@ T.TextField {
                 font.weight: Font.DemiBold
             }
         }
-        IconButton {
-            anchors.right: parent.right
-            anchors.rightMargin: 6
-            anchors.verticalCenter: parent.verticalCenter
-            visible: control.text.length > 0
-            size: 28
-            iconSize: 14
-            iconName: "x"
-            iconColor: Theme.textMuted
-            tip: "Очистити"
-            onClicked: { control.clear(); control.forceActiveFocus() }
-        }
     }
-    Keys.onEscapePressed: if (text.length > 0) clear(); else focus = false
+    // Not in the background: that is below the field, which would take the clicks
+    IconButton {
+        anchors.right: parent.right
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        visible: control.text.length > 0
+        size: 28
+        iconSize: 14
+        iconName: "x"
+        iconColor: Theme.textMuted
+        tip: "Очистити"
+        onClicked: { control.reset(); control.forceActiveFocus() }
+    }
+    Keys.onEscapePressed: if (text.length > 0) reset(); else focus = false
 }
