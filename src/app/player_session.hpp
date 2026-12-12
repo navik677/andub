@@ -40,6 +40,7 @@ public:
                   std::shared_ptr<BaseProvider> provider, QObject* parent = nullptr);
 
     QString key() const { return QString::fromStdString(anime_.provider + ":" + anime_.id); }
+    const Anime& anime() const { return anime_; }
     QString animeTitle() const;
     QString episodeTitle() const;
     int index() const { return index_; }

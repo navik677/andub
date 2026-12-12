@@ -60,6 +60,13 @@ QtObject {
     function poster(url) {
         return url ? "image://poster/" + encodeURIComponent(url) : ""
     }
+    // Ukrainian plural: plural(2, "глядач", "глядачі", "глядачів")
+    function plural(n, one, few, many) {
+        const d = n % 10, h = n % 100
+        if (d === 1 && h !== 11) return one
+        if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few
+        return many
+    }
     function formatTime(sec) {
         if (!(sec > 0)) sec = 0
         sec = Math.floor(sec)

@@ -15,7 +15,7 @@ if(NOT WIN32 OR NOT MSVC)
     message(FATAL_ERROR "This branch is the Windows port: build with MSVC (scripts/build_windows.ps1)")
 endif()
 
-find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 OpenGL Concurrent)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 OpenGL Concurrent Network)
 find_package(Threads REQUIRED)
 
 qt_standard_project_setup(REQUIRES 6.6)
@@ -40,6 +40,7 @@ set_target_properties(mpv::mpv PROPERTIES
 add_library(andub_core STATIC
     src/utils/http_client.cpp
     src/utils/kodik_resolver.cpp
+    src/utils/party_crypto.cpp
     src/services/image_cache.cpp
     src/services/player_service.cpp
     src/services/history_manager.cpp
@@ -58,7 +59,7 @@ add_library(andub_core STATIC
     src/providers/anistar_provider.cpp
 )
 target_include_directories(andub_core PUBLIC src)
-target_link_libraries(andub_core PUBLIC Qt6::Core mpv::mpv Threads::Threads winhttp)
+target_link_libraries(andub_core PUBLIC Qt6::Core mpv::mpv Threads::Threads winhttp bcrypt)
 target_compile_definitions(andub_core PUBLIC
     ANDUB_SOURCE_SHADER_DIR="${CMAKE_SOURCE_DIR}/resources/shaders")
 
@@ -71,6 +72,7 @@ qt_add_executable(andub WIN32
     src/app/details.cpp src/app/details.hpp
     src/app/recent.cpp src/app/recent.hpp
     src/app/updater.cpp src/app/updater.hpp
+    src/app/watch_party.cpp src/app/watch_party.hpp
     src/app/player_session.cpp src/app/player_session.hpp
     src/app/downloads_model.cpp src/app/downloads_model.hpp
     src/app/settings.cpp src/app/settings.hpp
@@ -123,6 +125,9 @@ qt_add_qml_module(andub
         qml/components/YearRange.qml
         qml/components/RecentRow.qml
         qml/components/UpdateBanner.qml
+        qml/components/PartyPill.qml
+        qml/components/PartySheet.qml
+        qml/components/PartyStatus.qml
         qml/components/FilterPanel.qml
         qml/pages/CatalogPage.qml
         qml/pages/DetailsPage.qml
@@ -141,6 +146,7 @@ qt_add_qml_module(andub
         resources/icons/caret-down.svg
         resources/icons/caret-right.svg
         resources/icons/check.svg
+        resources/icons/copy.svg
         resources/icons/check-circle.svg
         resources/icons/check-circle-fill.svg
         resources/icons/corners-in.svg
@@ -155,6 +161,7 @@ qt_add_qml_module(andub
         resources/icons/github-logo.svg
         resources/icons/heart.svg
         resources/icons/heart-fill.svg
+        resources/icons/link.svg
         resources/icons/list-numbers.svg
         resources/icons/magnifying-glass.svg
         resources/icons/monitor-play.svg
@@ -162,6 +169,7 @@ qt_add_qml_module(andub
         resources/icons/pause-fill.svg
         resources/icons/play.svg
         resources/icons/play-fill.svg
+        resources/icons/sign-out.svg
         resources/icons/skip-back.svg
         resources/icons/skip-forward.svg
         resources/icons/sparkle.svg
@@ -172,6 +180,7 @@ qt_add_qml_module(andub
         resources/icons/squares-four.svg
         resources/icons/star.svg
         resources/icons/star-fill.svg
+        resources/icons/users.svg
         resources/icons/warning-circle.svg
         resources/icons/x.svg
 )
@@ -181,7 +190,7 @@ target_include_directories(andub PRIVATE src/app)
 target_compile_definitions(andub PRIVATE ANDUB_VERSION="${PROJECT_VERSION}")
 target_link_libraries(andub PRIVATE
     andub_core
-    Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::OpenGL Qt6::Concurrent)
+    Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::OpenGL Qt6::Concurrent Qt6::Network)
 
 # Next to andub.exe so it runs straight from the build directory
 add_custom_command(TARGET andub POST_BUILD
@@ -198,7 +207,7 @@ foreach(tool mpv.exe yt-dlp.exe)
 endforeach()
 
 if(ANDUB_BUILD_TESTS)
-    foreach(t test_core test_img test_providers test_shiza_search test_filters test_browse)
+    foreach(t test_core test_img test_providers test_shiza_search test_filters test_browse test_party)
         add_executable(${t} tests/${t}.cpp)
         target_link_libraries(${t} PRIVATE andub_core)
         set_target_properties(${t} PROPERTIES WIN32_EXECUTABLE OFF)

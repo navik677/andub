@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Templates as T
 import Andub
 
 Flickable {
@@ -135,6 +136,81 @@ Flickable {
                             TapHandler { onTapped: Settings.accent = modelData.value }
                         }
                     }
+                }
+            }
+        }
+
+        Section {
+            title: "Спільний перегляд"
+            SettingRow {
+                visible: !WatchParty.active
+                label: "Приєднатися за посиланням"
+                hint: "Вставте посилання або код кімнати, який вам надіслали. Свою кімнату можна створити в плеєрі кнопкою «Разом»"
+                RowLayout {
+                    spacing: 8
+                    T.TextField {
+                        id: joinField
+                        implicitWidth: 230
+                        implicitHeight: 36
+                        leftPadding: 12
+                        rightPadding: 12
+                        color: Theme.text
+                        selectionColor: Theme.accentSoft
+                        selectedTextColor: Theme.text
+                        font.pixelSize: Theme.fontSm + 1
+                        verticalAlignment: TextInput.AlignVCenter
+                        selectByMouse: true
+                        onAccepted: joinButton.clicked()
+                        onTextEdited: joinError.visible = false
+                        background: Rectangle {
+                            radius: Theme.radius
+                            color: Theme.dark ? Theme.surfaceHi : Theme.surface
+                            border.width: joinField.activeFocus ? 1.5 : 1
+                            border.color: joinField.activeFocus ? Theme.accent : Theme.lineStrong
+                            Text {
+                                x: joinField.leftPadding
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: joinField.text.length === 0
+                                text: "Посилання або код"
+                                color: Theme.textFaint
+                                font: joinField.font
+                            }
+                        }
+                    }
+                    AppButton {
+                        id: joinButton
+                        compact: true
+                        kind: "primary"
+                        text: "Приєднатися"
+                        onClicked: {
+                            if (WatchParty.join(joinField.text)) joinField.clear()
+                            else joinError.visible = true
+                        }
+                    }
+                }
+            }
+            Text {
+                id: joinError
+                visible: false
+                Layout.leftMargin: 18
+                Layout.bottomMargin: 12
+                text: "У тексті немає коду кімнати"
+                color: Theme.danger
+                font.pixelSize: Theme.fontSm
+            }
+            ColumnLayout {
+                visible: WatchParty.active
+                Layout.fillWidth: true
+                Layout.leftMargin: 18
+                Layout.rightMargin: 14
+                Layout.topMargin: 14
+                Layout.bottomMargin: 14
+                spacing: 12
+                PartyStatus { Layout.fillWidth: true }
+                RowLayout {
+                    spacing: 8
+                    AppButton { compact: true; kind: "primary"; iconName: "copy"; text: "Скопіювати посилання"; onClicked: WatchParty.copyLink() }
+                    AppButton { compact: true; kind: "ghost"; iconName: "sign-out"; text: "Вийти з кімнати"; onClicked: WatchParty.leave() }
                 }
             }
         }

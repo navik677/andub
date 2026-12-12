@@ -23,8 +23,11 @@ inline std::string ensure(const QString& base, const char* sub) {
 } // namespace detail
 
 inline std::string config_dir() {
+    // ANDUB_CONFIG_PARENT: development runs keep their own settings and history
+    static const QString parent = qEnvironmentVariable("ANDUB_CONFIG_PARENT");
     static const std::string dir = detail::ensure(
-        QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation), "anime-gui");
+        parent.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) : parent,
+        "anime-gui");
     return dir;
 }
 

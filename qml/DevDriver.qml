@@ -13,6 +13,10 @@ import QtQuick
 //                   scroll (scrolls the catalog down in steps, logs the position)
 //                   season (plays the last episode of the first search hit for the title below to its end, logs the suggestion)
 //                   clear (searches, then empties the search field; logs both)
+//                   party-sheet (plays row 0, creates a room, opens its sheet)  party-pill (joins an empty room, stays in the catalog)
+//                   party-log (only logs the room state; for andub:// link tests)
+//                   party-host (creates a room, plays row 0, then pauses, seeks and switches episodes as the user would)
+//                   party-join:<code> (joins the room and logs what this copy plays)
 //                   count (logs how many titles the catalog holds after 15 s)
 Item {
     readonly property var parts: devAction.split(":")
@@ -50,6 +54,31 @@ Item {
             if (what === "clear") {
                 Catalog.query = "токийс"
                 clearStep.start()
+                return
+            }
+            if (what === "party-sheet") {
+                window.openDetails(0)
+                partySheet.start()
+                return
+            }
+            if (what === "party-pill") {
+                WatchParty.join("andub://watch/AAAAAAAAAAAAAAAAAAAAAA")
+                if (arg === "settings") window.navigate("settings")
+                return
+            }
+            if (what === "party-log") {
+                partyLog.start()
+                return
+            }
+            if (what === "party-host") {
+                partyLog.start()
+                window.openDetails(0)
+                partyHost.start()
+                return
+            }
+            if (what === "party-join") {
+                WatchParty.join(arg)
+                partyLog.start()
                 return
             }
             if (what === "count") {
@@ -240,6 +269,52 @@ Item {
             console.log("[clear] text='" + catalogPage.searchField.text + "' query='" + Catalog.query + "' results=" + Catalog.results.count)
             if (++step === 1) catalogPage.searchField.reset()
             else stop()
+        }
+    }
+    // Both copies log the same line every 2 s, so the two logs line up
+    Timer {
+        id: partyLog
+        interval: 2000
+        repeat: true
+        onTriggered: {
+            const p = player.item
+            if (p) p.mpvPlayer.muted = true   // two copies on one machine
+            console.log("[party] t=" + Math.round(Date.now() / 1000) + " code=" + WatchParty.code + " connected=" + WatchParty.connected
+                        + " others=" + WatchParty.others + " synced=" + WatchParty.synced
+                        + (p ? " key=" + p.session.key + " ep=" + p.session.index + " pos=" + p.mpvPlayer.position.toFixed(1)
+                               + " paused=" + p.mpvPlayer.paused + " buffering=" + p.mpvPlayer.buffering : " player=none"))
+        }
+    }
+    Timer {
+        id: partySheet
+        property int step: 0
+        interval: 2500
+        onTriggered: {
+            switch (step++) {
+            case 0: browse.currentItem.play(0); interval = 6000; break
+            case 1: WatchParty.createRoom(); player.item.openParty(); console.log("[party] sheet open=" + player.item.menusOpen); interval = 1500; break
+            case 2: console.log("[party] sheet still open=" + player.item.menusOpen); return
+            }
+            start()
+        }
+    }
+    // Host script, times from the start of playback
+    Timer {
+        id: partyHost
+        property int step: 0
+        interval: 2500
+        onTriggered: {
+            const p = player.item
+            switch (step++) {
+            case 0: browse.currentItem.play(0); interval = 3000; break
+            case 1: WatchParty.createRoom(); console.log("[party] room " + WatchParty.code); interval = 40000; break
+            case 2: console.log("[party] host: pause"); p.togglePause(); interval = 8000; break
+            case 3: console.log("[party] host: play"); p.togglePause(); interval = 8000; break
+            case 4: console.log("[party] host: seek to 300"); p.mpvPlayer.seek(300); p.share(); interval = 15000; break
+            case 5: console.log("[party] host: next episode"); p.session.next(); interval = 25000; break
+            case 6: console.log("[party] host: done"); return
+            }
+            start()
         }
     }
     Timer {

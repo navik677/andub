@@ -18,7 +18,7 @@ Rectangle {
     property alias mpvPlayer: mpv
     property bool fullscreen: false
     property int restoreVisibility: Window.Windowed
-    readonly property bool menusOpen: upscaleMenu.opened || episodeMenu.opened
+    readonly property bool menusOpen: upscaleMenu.opened || episodeMenu.opened || partySheet.opened
     property bool controlsVisible: true
     readonly property bool showControls: controlsVisible || mpv.paused || menusOpen || seekBar.dragging
                                          || session.resolving || session.error !== ""
@@ -28,6 +28,51 @@ Rectangle {
     function savePosition() {
         if (playingIndex >= 0 && mpv.hasMedia && mpv.duration > 0)
             session.reportPosition(playingIndex, mpv.position, mpv.duration)
+    }
+
+    // Watching together (WatchParty). remote: the room's state, kept until the
+    // video it is about has loaded; remoteAt: when it arrived.
+    property var remote: null
+    property double remoteAt: 0
+    function remotePosition() {
+        return remote.paused ? remote.position : remote.position + (Date.now() - remoteAt) / 1000
+    }
+    function share(position) {
+        if (WatchParty.active && playingIndex >= 0)
+            WatchParty.share(session, playingIndex, position === undefined ? mpv.position : position, mpv.paused)
+    }
+    function openParty() { partySheet.open() }   // DevDriver
+    function togglePause() {
+        mpv.togglePause()
+        osd.show(mpv.paused ? "Пауза" : "Відтворення")
+        share()
+    }
+    function applyRemote(s) {
+        if (s.index !== session.index) {
+            remote = s
+            remoteAt = Date.now()
+            osd.show("Кімната перейшла на іншу серію", 1800)
+            session.start(s.index)
+            return
+        }
+        // Still opening the episode: done when it has loaded
+        if (playingIndex !== s.index || session.resolving || !mpv.hasMedia || mpv.duration <= 0) {
+            remote = s
+            remoteAt = Date.now()
+            return
+        }
+        remote = null
+        if (mpv.paused !== s.paused) {
+            mpv.paused = s.paused
+            osd.show(s.paused ? "Пауза в кімнаті" : "Відтворення в кімнаті")
+        }
+        // On pause the frame can be exact; while playing every seek buffers a
+        // little, so small gaps are left alone (and never judged mid-buffering)
+        const gap = Math.abs(mpv.position - s.position)
+        if (s.paused ? gap > 0.3 : (!mpv.buffering && gap > 1.2)) {
+            mpv.seek(s.position)
+            if (!s.paused) osd.show("Синхронізовано з кімнатою")
+        }
     }
 
     function close() {
@@ -61,6 +106,7 @@ Rectangle {
     }
     function seekBy(sec, message) {
         mpv.seekRelative(sec)
+        share()
         poke()
         osd.show(message || ((sec > 0 ? "+" : "") + sec + " с"))
     }
@@ -94,13 +140,45 @@ Rectangle {
     Connections {
         target: page.session
         function onStreamReady(url, headers, start) {
-            mpv.load(url, headers, start)
             page.playingIndex = page.session.index
             page.finished = false
+            const r = page.remote
+            if (r && r.index === page.session.index) {
+                // Joining the room where it is, not where this copy stopped last time
+                mpv.load(url, headers, page.remotePosition())
+                if (r.paused) mpv.paused = true
+                page.remote = null
+                return
+            }
+            mpv.load(url, headers, start)
             if (start > 1) osd.show("Продовжуємо з " + Theme.formatTime(start), 2500)
+            page.share(start)
         }
         // Still the previous episode's video at this point: keep its position
         function onIndexChanged() { page.savePosition() }
+    }
+
+    Connections {
+        target: mpv
+        // The room's state came while the episode was opening
+        function onDurationChanged() {
+            if (page.remote && page.remote.index === page.playingIndex && mpv.duration > 0) {
+                const r = page.remote
+                page.applyRemote({ index: r.index, paused: r.paused, position: page.remotePosition() })
+            }
+        }
+    }
+    Connections {
+        target: WatchParty
+        function onStateRequested() { if (WatchParty.synced && mpv.hasMedia) page.share() }
+        function onActiveChanged() { if (WatchParty.active && WatchParty.synced && mpv.hasMedia) page.share() }
+    }
+    // Lets latecomers and drifted copies catch up
+    Timer {
+        interval: 15000
+        repeat: true
+        running: WatchParty.active && WatchParty.synced && mpv.hasMedia && !mpv.paused
+        onTriggered: page.share()
     }
 
     MpvPlayer {
@@ -143,7 +221,7 @@ Rectangle {
     Timer {
         id: clickTimer
         interval: 230
-        onTriggered: { mpv.togglePause(); osd.show(mpv.paused ? "Пауза" : "Відтворення") }
+        onTriggered: page.togglePause()
     }
     MouseArea {
         anchors.fill: parent
@@ -361,6 +439,21 @@ Rectangle {
                 }
             }
             AppButton {
+                kind: WatchParty.active ? "primary" : "ghost"
+                compact: true
+                iconName: "users"
+                foreground: WatchParty.active ? Theme.onAccent : "#ffffff"
+                text: page.width > 760 ? (WatchParty.active && WatchParty.others > 0 ? "Разом · " + (WatchParty.others + 1) : "Разом") : ""
+                tip: "Дивитись разом за посиланням"
+                onClicked: partySheet.opened ? partySheet.close() : partySheet.open()
+                PartySheet {
+                    id: partySheet
+                    y: parent.height + 10
+                    x: parent.width - width
+                    onClosed: page.forceActiveFocus()
+                }
+            }
+            AppButton {
                 kind: "ghost"
                 compact: true
                 iconName: "arrow-square-out"
@@ -428,7 +521,7 @@ Rectangle {
                     position: mpv.position
                     duration: mpv.duration
                     buffered: mpv.buffered
-                    onSeekRequested: s => { mpv.seek(s); page.poke(true) }
+                    onSeekRequested: s => { mpv.seek(s); page.share(); page.poke(true) }
                 }
                 Text {
                     text: Theme.formatTime(mpv.duration)
@@ -457,7 +550,7 @@ Rectangle {
                     iconSize: 26
                     iconName: mpv.paused ? "play-fill" : "pause-fill"
                     tip: "Пауза (Пробіл)"
-                    onClicked: mpv.togglePause()
+                    onClicked: page.togglePause()
                 }
                 PlayerButton { iconName: "arrow-clockwise"; tip: "Вперед на 10 с (→)"; onClicked: page.seekBy(10) }
                 PlayerButton { iconName: "skip-forward"; tip: "Наступна серія (N)"; enabled: page.session.hasNext; onClicked: page.session.next() }
@@ -540,7 +633,7 @@ Rectangle {
         if (ctrl && isKey(event, Qt.Key_U, [0x413])) { cycleUpscaler(); event.accepted = true; return }
         if (ctrl) return
         event.accepted = true
-        if (event.key === Qt.Key_Space || event.key === Qt.Key_K) { mpv.togglePause(); osd.show(mpv.paused ? "Пауза" : "Відтворення") }
+        if (event.key === Qt.Key_Space || event.key === Qt.Key_K) togglePause()
         else if (event.key === Qt.Key_Left) seekBy(-10)
         else if (event.key === Qt.Key_Right) seekBy(10)
         else if (event.key === Qt.Key_Up) changeVolume(5)

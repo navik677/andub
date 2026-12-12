@@ -42,6 +42,7 @@
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />
       <ComponentRef Id="InstallDirRegistry" />
+      <ComponentRef Id="UrlProtocol" />
     </Feature>
 
     <!-- Everything windeployqt put into the bundle folder -->
@@ -69,6 +70,16 @@
     <Component Id="InstallDirRegistry" Directory="INSTALLFOLDER">
       <RegistryValue Root="HKCU" Key="Software\Andub" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
       <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+    </Component>
+
+    <!-- andub://watch/CODE links (watch-together invitations) open Andub -->
+    <Component Id="UrlProtocol" Directory="INSTALLFOLDER">
+      <RegistryKey Root="HKCU" Key="Software\Classes\andub">
+        <RegistryValue Type="string" Value="URL:Andub" KeyPath="yes" />
+        <RegistryValue Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]andub.exe&quot;,0" />
+        <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]andub.exe&quot; &quot;%1&quot;" />
+      </RegistryKey>
     </Component>
   </Package>
 </Wix>

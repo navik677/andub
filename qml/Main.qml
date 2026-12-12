@@ -111,6 +111,51 @@ ApplicationWindow {
         }
     }
 
+    // Watching together: open whatever the room plays
+    property var partyDetails: null   // title page being loaded for the room
+    property var partyPending: null   // the room's latest state
+    property double partyPendingAt: 0
+    Connections {
+        target: WatchParty
+        function onLinkOpened() {
+            window.show()
+            window.raise()
+            window.requestActivate()
+        }
+        function onRemoteState(s) {
+            if (player.active && player.session && player.session.key === s.key && player.item) {
+                player.item.applyRemote(s)
+                return
+            }
+            window.partyPending = s
+            window.partyPendingAt = Date.now()
+            if (window.partyDetails && window.partyDetails.key === s.key) return // still loading it
+            const d = WatchParty.openRemote()
+            if (!d) return
+            window.partyDetails = d
+            if (!d.loading) window.playParty()
+        }
+    }
+    Connections {
+        target: window.partyDetails
+        function onLoadingChanged() { if (!window.partyDetails.loading) window.playParty() }
+    }
+    function playParty() {
+        const d = partyDetails, s = partyPending
+        partyDetails = null
+        if (!d || !s) return
+        if (d.episodes.count === 0) {
+            Notifier.toast("Не вдалося відкрити серії тайтлу, який дивляться в кімнаті", true)
+            return
+        }
+        if (player.active && player.item) player.item.close()
+        if (historyIndex >= 0) history[historyIndex].catalog = Catalog.saveState()
+        browse.push(detailsComponent, { details: d }) // where closing the player lands
+        recordHistory()
+        const session = d.createSession(Math.min(s.index, d.episodes.count - 1))
+        if (session) player.open(session)
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -208,7 +253,15 @@ ApplicationWindow {
                 if (top) top.forceActiveFocus()
             }
         }
-        onLoaded: item.forceActiveFocus()
+        onLoaded: {
+            // Opened for the room: start where the room is
+            if (window.partyPending && window.partyPending.key === session.key) {
+                item.remote = window.partyPending
+                item.remoteAt = window.partyPendingAt
+                window.partyPending = null
+            }
+            item.forceActiveFocus()
+        }
     }
 
     UpdateBanner {
@@ -216,6 +269,15 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.margins: 22
         z: 5   // under the player, which covers the window
+    }
+
+    PartyPill {
+        visible: WatchParty.active && !player.active
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: pages.x + 22
+        anchors.bottomMargin: 22
+        z: 5
     }
 
     ToastHost {
