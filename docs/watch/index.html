@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дивимось разом в Andub</title>
+<meta name="description" content="Запрошення на спільний перегляд аніме в Andub">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../logo.png">
+<style>
+  :root {
+    --bg: #101114; --surface: #1a1b20; --surface-hi: #23252b; --line: #2e3038;
+    --text: #f2f2f4; --muted: #a3a5ad; --faint: #6f717a; --accent: #ff6b4a; --on-accent: #ffffff;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f4f4f6; --surface: #ffffff; --surface-hi: #eeeff2; --line: #dcdde2;
+      --text: #15161a; --muted: #5b5d66; --faint: #8b8d96;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, rgba(255, 107, 74, 0.16), transparent 60%), var(--bg);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: grid; place-items: center; min-height: 100vh; padding: 24px 16px;
+  }
+  main {
+    width: 100%; max-width: 460px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 20px; padding: 28px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .brand img { width: 44px; height: 44px; border-radius: 12px; }
+  .brand span { font-weight: 700; font-size: 18px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.2px; }
+  p { margin: 0 0 18px; color: var(--muted); }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    min-height: 46px; padding: 10px 14px; text-align: center; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-hi);
+    color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn:hover { filter: brightness(1.06); }
+  .btn + .btn { margin-top: 10px; }
+  .code {
+    display: flex; align-items: center; gap: 8px; margin: 22px 0 6px; padding: 6px 6px 6px 14px;
+    background: var(--surface-hi); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .code code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 600 15px/1.4 Consolas, ui-monospace, monospace; }
+  .code button {
+    flex: none; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--text); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .hint { font-size: 13px; color: var(--faint); margin: 0; }
+  .steps { margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .steps ol { margin: 6px 0 0; padding-left: 20px; }
+  .bad { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="../logo.png" alt=""><span>Andub</span></div>
+
+  <div id="ok" hidden>
+    <h1>Вас запросили дивитися аніме разом</h1>
+    <p>Andub відкриє ту саму серію з того ж місця, що й у друзів. Пауза й перемотка діють для всіх.</p>
+    <a class="btn primary" id="open" href="#">Відкрити в Andub</a>
+    <a class="btn" href="https://github.com/navik677/andub/releases/latest/download/Andub-Setup-x86_64.exe">Ще немає Andub? Завантажити для Windows</a>
+
+    <div class="code"><code id="code"></code><button id="copy" type="button">Скопіювати</button></div>
+    <p class="hint">Якщо Andub не відкрився сам, вставте цей код у Налаштування → Спільний перегляд.</p>
+
+    <div class="steps">Уперше?
+      <ol>
+        <li>Завантажте й установіть Andub.</li>
+        <li>Поверніться на цю сторінку й натисніть «Відкрити в Andub».</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="bad" hidden>
+    <h1>Посилання неповне</h1>
+    <p class="bad">У ньому немає коду кімнати. Попросіть надіслати посилання ще раз, повністю.</p>
+    <a class="btn" href="https://github.com/navik677/andub">Про Andub</a>
+  </div>
+</main>
+<script>
+  // The code stays in the #fragment: browsers never send it to this server
+  var code = (location.hash || "").replace(/^#/, "").trim();
+  if (/^[A-Za-z0-9_-]{22}$/.test(code)) {
+    var app = "andub://watch/" + code;
+    document.getElementById("ok").hidden = false;
+    document.getElementById("code").textContent = code;
+    document.getElementById("open").href = app;
+    document.getElementById("copy").onclick = function () {
+      var b = this;
+      navigator.clipboard.writeText(code).then(function () {
+        b.textContent = "Скопійовано";
+        setTimeout(function () { b.textContent = "Скопіювати"; }, 1600);
+      });
+    };
+    // Try once on arrival; if Andub isn't installed nothing happens and the page stays
+    setTimeout(function () { location.href = app; }, 400);
+  } else {
+    document.getElementById("bad").hidden = false;
+  }
+</script>
+</body>
+</html>
