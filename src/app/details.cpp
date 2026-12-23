@@ -1,6 +1,6 @@
 #include "details.hpp"
 #include "anime_list_model.hpp"
-#include "catalog.hpp"
+#include "library.hpp"
 #include "notifier.hpp"
 #include "player_session.hpp"
 #include "provider_registry.hpp"
@@ -18,7 +18,7 @@ namespace anime::app {
 
 Details::Details(Anime anime, std::shared_ptr<BaseProvider> provider, QObject* parent)
     : QObject(parent), anime_(std::move(anime)), provider_(std::move(provider)), episodes_(this) {
-    favorite_ = FavoritesManager::is_favorite(anime_.provider, anime_.id);
+    saved_list_ = QString::fromStdString(FavoritesManager::list_of(anime_.provider, anime_.id));
     connect(&episodes_, &QAbstractItemModel::dataChanged, this, &Details::progressChanged);
     connect(&episodes_, &QAbstractItemModel::modelReset, this, &Details::progressChanged);
     reload();
@@ -106,6 +106,7 @@ void Details::reload() {
         episodes_.reset(std::move(eps), HistoryManager::get_watched_episodes(anime_.provider, anime_.id),
                         std::move(progress));
         rememberTitle();
+        Library::instance()->seen(anime_, Library::countEpisodes(episodes_.items()));
         loading_ = false;
         emit loadingChanged();
     });
@@ -128,10 +129,11 @@ void Details::rememberTitle() {
     Recent::instance()->touch(std::move(r));
 }
 
-void Details::toggleFavorite() {
-    favorite_ = FavoritesManager::toggle_favorite(anime_);
-    emit favoriteChanged();
-    Catalog::instance()->favoritesEdited();
+void Details::setSavedList(const QString& list) {
+    if (list == saved_list_) return;
+    saved_list_ = list;
+    Library::instance()->setList(anime_, list, Library::countEpisodes(episodes_.items()));
+    emit savedListChanged();
 }
 
 void Details::markWatched(int index) {

@@ -69,7 +69,7 @@ Item {
 
             Text {
                 visible: !page.narrow
-                text: page.favorites ? "Улюблені" : "Каталог"
+                text: page.favorites ? "Мої списки" : "Каталог"
                 color: Theme.text
                 font.pixelSize: Theme.fontXxl
                 font.weight: Font.Bold
@@ -155,7 +155,22 @@ Item {
                     onClicked: Catalog.providerIndex = index
                 }
             }
-            Item { Layout.fillWidth: true; visible: page.favorites }
+            ListView {
+                visible: page.favorites
+                Layout.fillWidth: true
+                Layout.preferredHeight: 34
+                orientation: ListView.Horizontal
+                spacing: 8
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: [{ label: "Усі", value: "", count: Library.total }].concat(Library.lists)
+                delegate: Chip {
+                    required property var modelData
+                    text: modelData.label + (modelData.count > 0 ? "  " + modelData.count : "")
+                    checked: modelData.value === Catalog.savedList
+                    onClicked: Catalog.savedList = modelData.value
+                }
+            }
 
             SearchField {
                 id: search
@@ -163,7 +178,7 @@ Item {
                 shortcutHint: page.narrow ? "" : "Ctrl K"
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: page.narrow ? 200 : Math.min(400, Math.max(260, page.width * 0.3))
-                placeholderText: page.favorites ? "Пошук в улюблених" : "Пошук аніме"
+                placeholderText: page.favorites ? "Пошук у списках" : "Пошук аніме"
                 text: Catalog.query
                 onTextEdited: searchDebounce.restart()
                 onAccepted: { searchDebounce.stop(); Catalog.query = text }
@@ -347,6 +362,7 @@ Item {
         delegate: Item {
             id: cell
             required property int index
+            required property string key
             required property string title
             required property string poster
             required property string rating
@@ -364,6 +380,7 @@ Item {
                 title: cell.title
                 poster: cell.poster
                 rating: cell.rating
+                fresh: Library.revision >= 0 ? Library.fresh(cell.key) : 0
                 meta: [cell.year > 0 ? cell.year : "",
                        page.favorites ? cell.providerName : (cell.ageRating || cell.status)]
                       .filter(s => s !== "").join("  ·  ")
@@ -416,7 +433,7 @@ Item {
         }
         message: {
             if (page.favorites && !Catalog.query && !Catalog.activeFilterCount)
-                return "Додавайте тайтли до улюблених на їхній сторінці, і вони з'являться тут."
+                return "Додавайте тайтли до списків на їхній сторінці, і вони з'являться тут."
             if (Catalog.query || Catalog.activeFilterCount) return "Спробуйте інший запит або приберіть частину фільтрів. Частину фільтрів джерело перевіряє лише на кількох сторінках, тож прокрутка може знайти ще."
             return "Джерело не відповіло. Можливо, сайт тимчасово недоступний."
         }

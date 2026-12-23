@@ -29,7 +29,8 @@ class Details : public QObject {
     Q_PROPERTY(QStringList genres READ genres NOTIFY infoChanged)
     Q_PROPERTY(QString poster READ poster NOTIFY infoChanged)
     Q_PROPERTY(QString providerName READ providerName CONSTANT)
-    Q_PROPERTY(bool isFavorite READ isFavorite NOTIFY favoriteChanged)
+    // The viewer's list this title is in ("" = none), see Library
+    Q_PROPERTY(QString savedList READ savedList WRITE setSavedList NOTIFY savedListChanged)
     Q_PROPERTY(anime::app::EpisodeListModel* episodes READ episodes CONSTANT)
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int watchedCount READ watchedCount NOTIFY progressChanged)
@@ -54,7 +55,8 @@ public:
     QStringList genres() const;
     QString poster() const { return QString::fromStdString(anime_.poster_url); }
     QString providerName() const;
-    bool isFavorite() const { return favorite_; }
+    QString savedList() const { return saved_list_; }
+    void setSavedList(const QString& list);
     EpisodeListModel* episodes() { return &episodes_; }
     bool loading() const { return loading_; }
     int watchedCount() const { return episodes_.watchedCount(); }
@@ -63,7 +65,6 @@ public:
     double resumePosition() const;
     bool hasProgress() const { return watchedCount() > 0 || episodes_.lastInProgress() >= 0; }
 
-    Q_INVOKABLE void toggleFavorite();
     Q_INVOKABLE void reload();
     Q_INVOKABLE anime::app::PlayerSession* createSession(int index);
     Q_INVOKABLE void playExternal(int index);
@@ -73,7 +74,7 @@ public:
 
 signals:
     void infoChanged();
-    void favoriteChanged();
+    void savedListChanged();
     void loadingChanged();
     void progressChanged();
 
@@ -85,7 +86,7 @@ private:
     Anime anime_;
     std::shared_ptr<BaseProvider> provider_;
     EpisodeListModel episodes_;
-    bool favorite_ = false;
+    QString saved_list_;
     bool loading_ = false;
     int reload_attempts_ = 0;
 };

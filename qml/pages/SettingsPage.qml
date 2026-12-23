@@ -272,6 +272,19 @@ Flickable {
         }
 
         Section {
+            title: "Сповіщення"
+            SettingRow {
+                label: "Нові серії"
+                hint: "Поки Andub відкрито, він раз на кілька годин перевіряє тайтли зі списків «Улюблені» та «Дивлюся»"
+                Segmented {
+                    model: [{ label: "Увімкнено", value: true }, { label: "Вимкнено", value: false }]
+                    value: Settings.episodeNews
+                    onActivated: v => Settings.episodeNews = v
+                }
+            }
+        }
+
+        Section {
             title: "Клавіші плеєра"
             GridLayout {
                 Layout.fillWidth: true

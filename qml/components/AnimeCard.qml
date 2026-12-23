@@ -9,6 +9,7 @@ Item {
     property string poster
     property string rating
     property string meta
+    property int fresh: 0   // new episodes since the title was last opened
     property real entranceDelay: -1   // ms; < 0 means appear without the staggered rise
     signal clicked()
     signal hovered()
@@ -77,6 +78,24 @@ Item {
                     font.pixelSize: Theme.fontXs
                     font.weight: Font.Bold
                 }
+            }
+        }
+        Rectangle {
+            visible: card.fresh > 0
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            y: 8
+            height: 24
+            width: freshText.implicitWidth + 16
+            radius: Theme.radiusSm
+            color: Theme.accent
+            Text {
+                id: freshText
+                anchors.centerIn: parent
+                text: "+" + card.fresh + " " + Theme.plural(card.fresh, "серія", "серії", "серій")
+                color: Theme.onAccent
+                font.pixelSize: Theme.fontXs
+                font.weight: Font.Bold
             }
         }
     }

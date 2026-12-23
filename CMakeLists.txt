@@ -71,6 +71,8 @@ qt_add_executable(andub WIN32
     src/app/catalog.cpp src/app/catalog.hpp
     src/app/details.cpp src/app/details.hpp
     src/app/recent.cpp src/app/recent.hpp
+    src/app/library.cpp src/app/library.hpp
+    src/app/system_notice.cpp src/app/system_notice.hpp
     src/app/updater.cpp src/app/updater.hpp
     src/app/watch_party.cpp src/app/watch_party.hpp
     src/app/player_session.cpp src/app/player_session.hpp
@@ -197,7 +199,7 @@ target_include_directories(andub PRIVATE src/app)
 target_compile_definitions(andub PRIVATE ANDUB_VERSION="${PROJECT_VERSION}")
 target_link_libraries(andub PRIVATE
     andub_core
-    Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::OpenGL Qt6::Concurrent Qt6::Network)
+    Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::OpenGL Qt6::Concurrent Qt6::Network shell32)
 
 # Next to andub.exe so it runs straight from the build directory
 add_custom_command(TARGET andub POST_BUILD

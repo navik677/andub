@@ -40,6 +40,7 @@ Settings::Settings() {
     volume_ = get("volume", "100").toDouble();
     if (volume_ < 0 || volume_ > 100) volume_ = 100;
     quality_ = get("quality", "");
+    episode_news_ = get("episode_news", "1") == "1";
     auto_skip_ = get("auto_skip", "0") == "1";
 }
 
@@ -91,6 +92,13 @@ void Settings::setAutoSkip(bool v) {
     auto_skip_ = v;
     put("auto_skip", v ? "1" : "0");
     emit autoSkipChanged();
+}
+
+void Settings::setEpisodeNews(bool v) {
+    if (v == episode_news_) return;
+    episode_news_ = v;
+    put("episode_news", v ? "1" : "0");
+    emit episodeNewsChanged();
 }
 
 QVariantList Settings::upscalerProfiles() const {

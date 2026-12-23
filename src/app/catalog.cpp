@@ -187,6 +187,7 @@ QVariantMap Catalog::saveState() const {
         {"provider", provider_index_},
         {"query", query_},
         {"favorites", favorites_},
+        {"savedList", saved_list_},
         {"sort", sort()},
         {"yearFrom", filter_.year_from},
         {"yearTo", filter_.year_to},
@@ -221,6 +222,12 @@ void Catalog::restoreState(const QVariantMap& state) {
         favorites_ = favorites;
         emit favoritesModeChanged();
         changed = true;
+    }
+    const QString list = state.value("savedList").toString();
+    if (list != saved_list_) {
+        saved_list_ = list;
+        emit savedListChanged();
+        changed = changed || favorites_;
     }
 
     CatalogFilter f;
@@ -335,6 +342,13 @@ void Catalog::setFavoritesMode(bool on) {
     refresh();
 }
 
+void Catalog::setSavedList(const QString& list) {
+    if (list == saved_list_) return;
+    saved_list_ = list;
+    emit savedListChanged();
+    if (favorites_) refresh();
+}
+
 void Catalog::favoritesEdited() {
     favorites_dirty_ = true;
 }
@@ -379,6 +393,7 @@ void Catalog::fetch(int page) {
     }
 
     const bool favs = favorites_;
+    const std::string list = saved_list_.toStdString();
     auto provider = ProviderRegistry::all()[static_cast<size_t>(provider_index_)];
     FilterSupport server;
     MetaSupport meta;
@@ -398,7 +413,9 @@ void Catalog::fetch(int page) {
     QtConcurrent::run([=]() -> FetchResult {
         FetchResult r;
         if (favs) {
-            for (auto& a : FavoritesManager::get_favorites()) {
+            for (auto& saved : FavoritesManager::entries()) {
+                if (!list.empty() && saved.list != list) continue;
+                Anime& a = saved.anime;
                 const bool q_ok = text.empty() || utils::utf8_contains_ci(a.title_ru, text) ||
                                   utils::utf8_contains_ci(a.title_en, text);
                 if (q_ok && matches(a, filter, server, meta)) r.items.push_back(std::move(a));

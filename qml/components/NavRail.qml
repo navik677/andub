@@ -121,7 +121,7 @@ Rectangle {
         }
 
         NavItem { section: "catalog"; iconName: "squares-four"; label: "Каталог" }
-        NavItem { section: "favorites"; iconName: "heart"; label: "Улюблені" }
+        NavItem { section: "favorites"; iconName: "heart"; label: "Мої списки"; badge: Library.freshTitles }
         NavItem { section: "downloads"; iconName: "download-simple"; label: "Завантаження"; badge: rail.downloadsActive }
 
         Item { Layout.fillHeight: true }

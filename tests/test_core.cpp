@@ -1,3 +1,4 @@
+#undef NDEBUG // assert() must work in the Release build too
 #include "utils/json.hpp"
 #include "models/anime.hpp"
 #include "models/episode.hpp"
@@ -37,13 +38,26 @@ int main() {
     a.provider = "anilibria";
     a.year = 2024;
 
-    bool added = anime::FavoritesManager::toggle_favorite(a);
+    using FM = anime::FavoritesManager;
+    FM::set_list(a, "favorite");
+    bool added = FM::list_of("anilibria", "test_123") == "favorite";
     assert(added);
-    assert(anime::FavoritesManager::is_favorite("anilibria", "test_123"));
+    FM::set_list(a, "watching");
+    assert(FM::list_of("anilibria", "test_123") == "watching");
+    // New episodes: the first count is the baseline, later ones are news once
+    auto fresh = [] {
+        for (const auto& t : FM::entries()) if (t.anime.id == "test_123") return t.fresh();
+        return -1;
+    };
+    assert(FM::record_count("anilibria", "test_123", 10) == 0 && fresh() == 0);
+    assert(FM::record_count("anilibria", "test_123", 11) == 1 && fresh() == 1);
+    assert(FM::record_count("anilibria", "test_123", 11) == 0 && fresh() == 1);
+    assert(FM::record_count("anilibria", "test_123", 3) == 0 && fresh() == 1);
+    assert(FM::mark_seen("anilibria", "test_123", 11) && fresh() == 0);
 
-    bool removed = !anime::FavoritesManager::toggle_favorite(a);
+    FM::set_list(a, "");
+    bool removed = FM::list_of("anilibria", "test_123").empty();
     assert(removed);
-    assert(!anime::FavoritesManager::is_favorite("anilibria", "test_123"));
     std::cout << "FavoritesManager test passed!\n";
 
     std::cout << "Testing HistoryManager...\n";

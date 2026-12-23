@@ -181,6 +181,21 @@ Item {
                                 if (arg === "back") { player.item.toggleMini() } }],
                  [2500, () => log(arg === "back" ? "restored" : "still mini")]])
         },
+        // lists: puts three titles into lists, shows the page (with a shortened episode count for a badge)
+        "lists": () => {
+            run([[1500, () => window.openDetails(0)], [3500, () => { browse.currentItem.details.savedList = "watching"; window.goBack() }],
+                 [800, () => window.openDetails(1)], [3500, () => { browse.currentItem.details.savedList = "planned"; window.goBack() }],
+                 [800, () => window.openDetails(2)], [3500, () => { browse.currentItem.details.savedList = "favorite"; window.navigate("favorites") }],
+                 [1200, () => { console.log("[lists] " + JSON.stringify(Library.lists) + " shown=" + Catalog.results.count); Catalog.savedList = "watching" }],
+                 [800, () => { console.log("[lists] watching shown=" + Catalog.results.count); Catalog.savedList = "" }]])
+        },
+        // news: checks the listed titles at once (run after "lists" with a lowered "seen"/"latest" in favorites.json)
+        "news": () => {
+            window.navigate("favorites")
+            if (arg === "away") window.showMinimized()
+            run([[100, () => Library.checkNow()], [8000, () => console.log("[news] fresh titles=" + Library.freshTitles)],
+                 [100, () => { if (arg === "away") window.showNormal() }]])
+        },
         "skipshot": () => {
             window.openDetails(parseInt(arg || "1"))
             run([[5000, () => browse.currentItem.play(1)],

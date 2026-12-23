@@ -20,7 +20,7 @@ T.Popup {
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
 
     readonly property var support: Catalog.support
-    readonly property string sourceName: Catalog.favoritesMode ? "Улюблені" : Catalog.providers[Catalog.providerIndex]
+    readonly property string sourceName: Catalog.favoritesMode ? "Мої списки" : Catalog.providers[Catalog.providerIndex]
 
     T.Overlay.modal: Rectangle {
         color: Theme.scrim

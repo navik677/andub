@@ -190,6 +190,19 @@ ApplicationWindow {
         if (session) player.open(session)
     }
 
+    Connections {
+        target: Library
+        // The new-episodes notification was clicked
+        function onOpened() {
+            window.show()
+            window.raise()
+            window.requestActivate()
+            if (player.active) return
+            Catalog.savedList = ""
+            window.navigate("favorites")
+        }
+    }
+
     RowLayout {
         width: window.mini ? window.fullSize.width : parent.width
         height: window.mini ? window.fullSize.height : parent.height

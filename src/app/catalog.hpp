@@ -32,6 +32,8 @@ class Catalog : public QObject {
     Q_PROPERTY(int providerIndex READ providerIndex WRITE setProviderIndex NOTIFY providerIndexChanged)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(bool favoritesMode READ favoritesMode WRITE setFavoritesMode NOTIFY favoritesModeChanged)
+    // Which of the viewer's lists favoritesMode shows ("" = all of them)
+    Q_PROPERTY(QString savedList READ savedList WRITE setSavedList NOTIFY savedListChanged)
     Q_PROPERTY(bool loading READ loading NOTIFY stateChanged)
     Q_PROPERTY(bool loadingMore READ loadingMore NOTIFY stateChanged)
     Q_PROPERTY(bool hasMore READ hasMore NOTIFY stateChanged)
@@ -70,6 +72,8 @@ public:
     void setQuery(const QString& q);
     bool favoritesMode() const { return favorites_; }
     void setFavoritesMode(bool on);
+    QString savedList() const { return saved_list_; }
+    void setSavedList(const QString& list);
     bool loading() const { return loading_; }
     bool loadingMore() const { return loading_more_; }
     bool hasMore() const { return has_more_; }
@@ -119,6 +123,7 @@ signals:
     void providerIndexChanged();
     void queryChanged();
     void favoritesModeChanged();
+    void savedListChanged();
     void filterChanged();
     void supportChanged();
     void stateChanged();
@@ -137,6 +142,7 @@ private:
     int provider_index_ = 0;
     QString query_;
     bool favorites_ = false;
+    QString saved_list_;
     bool loading_ = false;
     bool loading_more_ = false;
     bool has_more_ = false;

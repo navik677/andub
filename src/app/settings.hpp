@@ -27,6 +27,8 @@ class Settings : public QObject {
     Q_PROPERTY(QString quality READ quality WRITE setQuality NOTIFY qualityChanged)
     // Jump over openings and endings the source has marked, without asking
     Q_PROPERTY(bool autoSkip READ autoSkip WRITE setAutoSkip NOTIFY autoSkipChanged)
+    // Look out for new episodes of the listed titles
+    Q_PROPERTY(bool episodeNews READ episodeNews WRITE setEpisodeNews NOTIFY episodeNewsChanged)
     Q_PROPERTY(QString downloadsPath READ downloadsPath CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
 
@@ -50,6 +52,8 @@ public:
     void setQuality(const QString& v);
     bool autoSkip() const { return auto_skip_; }
     void setAutoSkip(bool v);
+    bool episodeNews() const { return episode_news_; }
+    void setEpisodeNews(bool v);
     QString downloadsPath() const;
     QString version() const;
 
@@ -67,6 +71,7 @@ signals:
     void volumeChanged();
     void qualityChanged();
     void autoSkipChanged();
+    void episodeNewsChanged();
 
 private:
     Settings();
@@ -77,6 +82,7 @@ private:
     double volume_ = 100.0;
     QString quality_;
     bool auto_skip_ = false;
+    bool episode_news_ = true;
 };
 
 } // namespace anime::app

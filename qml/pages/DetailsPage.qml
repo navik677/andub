@@ -242,13 +242,20 @@ Item {
                         AppButton {
                             id: favButton
                             implicitHeight: 44
-                            iconName: page.details.isFavorite ? "heart-fill" : "heart"
-                            foreground: page.details.isFavorite ? Theme.accent : Theme.text
-                            text: page.narrow ? "" : (page.details.isFavorite ? "В улюблених" : "До улюблених")
-                            tip: page.narrow ? (page.details.isFavorite ? "Прибрати з улюблених" : "До улюблених") : ""
-                            onClicked: {
-                                page.details.toggleFavorite()
-                                pop.restart()
+                            readonly property string label: Library.label(page.details.savedList) || "До списку"
+                            iconName: page.details.savedList ? "heart-fill" : "heart"
+                            foreground: page.details.savedList ? Theme.accent : Theme.text
+                            text: page.narrow ? "" : label
+                            tip: page.narrow ? label : ""
+                            onClicked: listMenu.open()
+                            MenuSheet {
+                                id: listMenu
+                                y: parent.height + 6
+                                width: 220
+                                value: page.details.savedList
+                                model: Library.lists.map(l => ({ label: l.label, value: l.value }))
+                                       .concat(page.details.savedList ? [{ label: "Прибрати зі списку", value: "" }] : [])
+                                onPicked: v => { page.details.savedList = v; pop.restart() }
                             }
                             SequentialAnimation {
                                 id: pop
