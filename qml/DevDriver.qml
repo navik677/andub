@@ -199,6 +199,35 @@ Item {
                  [6000, () => player.item.togglePause()], [3000, () => player.item.togglePause()],
                  [12000, () => player.item.seekBy(60)], [6000, () => { player.item.partyChat.open(); player.item.poke() }]])
         },
+        // seed: a few started and listed titles, for screenshots (run again with the same data folder)
+        "seed": () => {
+            const lists = ["watching", "watching", "favorite", "planned", "favorite", "watching", "planned", "favorite"]
+            let steps = []
+            for (let i = 0; i < lists.length; ++i) {
+                steps.push([i ? 500 : 1500, () => window.openDetails(i)])
+                steps.push([3000, () => { const d = browse.currentItem.details
+                    d.savedList = lists[i]
+                    if (i < 6) { const s = d.createSession(0); s.reportPosition(0, 1390, 1400); s.reportPosition(1, 250 + i * 170, 1400) }
+                    window.goBack() }])
+            }
+            run(steps)
+        },
+        // room-shot / room-friend:<code>: the chat for a screenshot
+        "room-shot": () => {
+            Settings.partyName = "Оля"
+            Catalog.query = "Фрирен"
+            roomLog.start()
+            run([[3500, () => window.openDetails(0)], [3500, () => browse.currentItem.play(1)],
+                 [3500, () => { WatchParty.createRoom(); console.log("[room] code " + WatchParty.code) }],
+                 [2000, () => { player.item.mpvPlayer.seek(parseInt(arg || "420")); player.item.share("seek") }],
+                 [16500, () => WatchParty.say("О, моя улюблена серія!")],
+                 [6500, () => { WatchParty.react("🔥"); player.item.partyChat.open(); player.item.poke() }]])
+        },
+        "room-friend": () => {
+            Settings.partyName = "Макс"
+            WatchParty.join(arg)
+            run([[16500, () => WatchParty.say("Чай готовий, дивимось 🍵")], [4500, () => WatchParty.react("😍")]])
+        },
         // The room goes to the next episode while both watch
         "room-next": () => {
             Settings.partyName = "Оля"
