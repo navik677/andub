@@ -154,14 +154,17 @@ std::vector<Anime> AniTubeProvider::parse_story_list(const std::string& body, in
 
     // Pattern: <article class="story">...</article>
     std::regex story_re(R"raw(<article\s+class="story"[\s\S]*?</article>)raw");
-    auto words_begin = std::sregex_iterator(body.begin(), body.end(), story_re);
-    auto words_end = std::sregex_iterator();
+    std::vector<std::string> stories;
+    for (std::sregex_iterator it(body.begin(), body.end(), story_re), end; it != end; ++it) stories.push_back(it->str());
+    // The search page has cards of its own
+    if (stories.empty()) stories = utils::split_blocks(body, "<div class=\"box as-box\">");
 
-    std::regex title_re(R"raw(<h2[^>]*itemprop="name"><a\s+href="([^"]+)">([^<]+)</a>)raw");
+    std::regex title_re(R"raw((?:<h2[^>]*itemprop="name">|<div\s+class="title2"[^>]*>)<a\s+href="([^"]+)">([^<]+)</a>)raw");
+    std::regex search_poster_re(R"raw(<img\s+class="xfieldimage poster"\s+src="([^"]+)")raw");
     // Match data-src first (AniTube uses lazy load with spacer.gif in src)
     std::regex data_src_re(R"raw(data-src="([^"]+)")raw");
     std::regex src_re(R"raw(src="([^"]+)")raw");
-    std::regex year_re(R"raw((?:Рік виходу[^<]*:|year/)\s*(?:<[^>]+>)?\s*(\d{4}))raw");
+    std::regex year_re(R"raw((?:Рік виходу[^<]*:(?:</dt>)?|year/)\s*(?:<[^>]+>)?\s*(\d{4}))raw");
     std::regex rating_re(R"raw(<span>([\d.]+)</span>/<span>10</span>)raw");
     std::regex cat_re(R"raw(<dt>Категорія:</dt>([^<]+))raw");
     // "<dt>Серій:</dt> 9 з 12 (25 хв.)"
@@ -169,8 +172,7 @@ std::vector<Anime> AniTubeProvider::parse_story_list(const std::string& body, in
     // 10 stars, 25 px each
     std::regex stars_re(R"raw(class="starbar_w"\s+style="width:\s*([\d.]+)px)raw");
 
-    for (std::sregex_iterator it = words_begin; it != words_end; ++it) {
-        std::string story_html = it->str();
+    for (const std::string& story_html : stories) {
         std::smatch tmatch;
         if (!std::regex_search(story_html, tmatch, title_re)) continue;
 
@@ -183,7 +185,9 @@ std::vector<Anime> AniTubeProvider::parse_story_list(const std::string& body, in
         // Extract poster URL
         std::smatch pmatch;
         std::string poster;
-        if (std::regex_search(story_html, pmatch, data_src_re)) {
+        if (std::regex_search(story_html, pmatch, search_poster_re)) {
+            poster = pmatch[1].str();
+        } else if (std::regex_search(story_html, pmatch, data_src_re)) {
             poster = pmatch[1].str();
         } else if (std::regex_search(story_html, pmatch, src_re)) {
             std::string candidate = pmatch[1].str();
@@ -225,6 +229,8 @@ std::vector<Anime> AniTubeProvider::parse_story_list(const std::string& body, in
             if (total == 1 && minutes >= 40) a.kind = Kind::Movie;
             else if (total > 1 || !total_s.empty()) a.kind = Kind::TV;
         }
+
+        if (a.kind == Kind::Unknown && story_html.find("фільм / спешл") != std::string::npos) a.kind = Kind::Movie;
 
         std::smatch smatch_;
         if (std::regex_search(story_html, smatch_, stars_re)) {

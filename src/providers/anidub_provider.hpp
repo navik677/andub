@@ -22,7 +22,7 @@ public:
     Stream get_stream(const Anime& anime, const Episode& episode) override;
 
 private:
-    std::string base_url = "https://v14.anidub.digital";
+    std::string base_url = "https://v15.anidub.digital";
 };
 
 } // namespace anime
