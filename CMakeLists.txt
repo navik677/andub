@@ -119,6 +119,7 @@ qt_add_qml_module(andub
         qml/components/EpisodeTile.qml
         qml/components/NavRail.qml
         qml/components/MenuSheet.qml
+        qml/components/MiniControls.qml
         qml/components/SeekBar.qml
         qml/components/VolumeSlider.qml
         qml/components/ToastHost.qml
@@ -143,8 +144,11 @@ qt_add_qml_module(andub
         resources/icons/arrow-right.svg
         resources/icons/arrow-square-out.svg
         resources/icons/arrows-down-up.svg
+        resources/icons/bell.svg
+        resources/icons/bookmark-simple.svg
         resources/icons/caret-down.svg
         resources/icons/caret-right.svg
+        resources/icons/chat-circle.svg
         resources/icons/check.svg
         resources/icons/copy.svg
         resources/icons/check-circle.svg
@@ -164,9 +168,12 @@ qt_add_qml_module(andub
         resources/icons/link.svg
         resources/icons/list-numbers.svg
         resources/icons/magnifying-glass.svg
+        resources/icons/microphone.svg
         resources/icons/monitor-play.svg
+        resources/icons/paper-plane-right.svg
         resources/icons/pause.svg
         resources/icons/pause-fill.svg
+        resources/icons/picture-in-picture.svg
         resources/icons/play.svg
         resources/icons/play-fill.svg
         resources/icons/sign-out.svg

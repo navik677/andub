@@ -7,13 +7,46 @@ ApplicationWindow {
     id: window
     width: 1320
     height: 860
-    minimumWidth: 720
-    minimumHeight: 520
+    minimumWidth: mini ? 280 : 720
+    minimumHeight: mini ? 158 : 520
     visible: true
     title: player.active ? player.title + " - Andub" : "Andub"
     color: Theme.bg
 
     property string section: Catalog.favoritesMode ? "favorites" : "catalog"
+
+    // ---- Mini-player: this same window, small, frameless and above the others
+    property bool mini: false
+    property rect fullGeometry
+    property int fullVisibility: Window.Windowed
+    // The pages keep the size they had, so their layout and scroll don't move
+    property size fullSize: Qt.size(width, height)
+    property rect miniGeometry   // where the viewer left it last time
+    function setMini(on) {
+        if (on === mini) return
+        if (on) {
+            fullSize = Qt.size(contentItem.width, contentItem.height)
+            fullVisibility = visibility
+            if (visibility !== Window.Windowed) visibility = Window.Windowed
+            fullGeometry = Qt.rect(x, y, width, height)
+            mini = true
+            flags = Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+            const s = screen
+            const g = miniGeometry.width > 0 ? miniGeometry
+                : Qt.rect(s.virtualX + s.width - 480 - 24, s.virtualY + s.height - 270 - 72, 480, 270)
+            setGeometry(g.x, g.y, g.width, g.height)
+        } else {
+            miniGeometry = Qt.rect(x, y, width, height)
+            flags = Qt.Window
+            mini = false
+            // Once the title bar is back: before that its size is not counted in
+            Qt.callLater(() => {
+                setGeometry(fullGeometry.x, fullGeometry.y, fullGeometry.width, fullGeometry.height)
+                if (fullVisibility === Window.Maximized) visibility = Window.Maximized
+                requestActivate()
+            })
+        }
+    }
 
     // ---- Browser-style history --------------------------------------------
     // Each entry: { section, details (Details object or null), catalog (Catalog.saveState()) }.
@@ -118,6 +151,7 @@ ApplicationWindow {
     Connections {
         target: WatchParty
         function onLinkOpened() {
+            window.setMini(false)
             window.show()
             window.raise()
             window.requestActivate()
@@ -157,7 +191,9 @@ ApplicationWindow {
     }
 
     RowLayout {
-        anchors.fill: parent
+        width: window.mini ? window.fullSize.width : parent.width
+        height: window.mini ? window.fullSize.height : parent.height
+        visible: !window.mini
         spacing: 0
 
         NavRail {
@@ -245,6 +281,8 @@ ApplicationWindow {
         }
         sourceComponent: PlayerPage {
             session: player.session
+            mini: window.mini
+            onMiniRequested: on => window.setMini(on)
             onOpenNextSeason: key => Qt.callLater(() => window.openRecent(key, true))
             onClosed: {
                 player.active = false

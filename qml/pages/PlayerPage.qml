@@ -7,6 +7,8 @@ Rectangle {
     id: page
     required property PlayerSession session
     signal closed()
+    property bool mini: false          // the window is the small one above the others
+    signal miniRequested(bool on)
     signal openNextSeason(string key)
     // Played the last episode to its end
     property bool finished: false
@@ -81,15 +83,21 @@ Rectangle {
         }
     }
 
+    function toggleMini() {
+        if (!mini && fullscreen) toggleFullscreen()
+        miniRequested(!mini)
+        forceActiveFocus()
+    }
     function close() {
         savePosition()
         mpv.stop()
+        if (mini) miniRequested(false)
         if (fullscreen) toggleFullscreen()
         page.closed()
     }
     function toggleFullscreen() {
         const w = page.Window.window
-        if (!w) return
+        if (!w || mini) return
         if (fullscreen) {
             w.visibility = restoreVisibility === Window.FullScreen ? Window.Windowed : restoreVisibility
             fullscreen = false
@@ -299,6 +307,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: page.showControls ? Qt.ArrowCursor : Qt.BlankCursor
         acceptedButtons: Qt.LeftButton
+        enabled: !page.mini
         property point last
         onPositionChanged: e => {
             if (Math.abs(e.x - last.x) + Math.abs(e.y - last.y) > 3) page.poke(true)
@@ -307,6 +316,21 @@ Rectangle {
         onClicked: clickTimer.restart()
         onDoubleClicked: { clickTimer.stop(); page.toggleFullscreen() }
         onWheel: w => page.changeVolume(w.angleDelta.y > 0 ? 5 : -5)
+    }
+
+    MiniControls {
+        anchors.fill: parent
+        visible: page.mini
+        player: mpv
+        title: page.session.animeTitle + " · " + page.session.episodeTitle
+        skipText: skipButton.text
+        canSkip: page.segment !== null
+        onTogglePause: page.togglePause()
+        onExpand: page.toggleMini()
+        onCloseRequested: page.close()
+        onSkip: page.skipSegment()
+        onSeekRequested: s => { mpv.seek(s); page.share() }
+        onVolumeStep: d => page.changeVolume(d)
     }
 
     // Center: buffering ring, stream errors, OSD
@@ -375,7 +399,7 @@ Rectangle {
         anchors.rightMargin: 24
         y: parent.height - height - (page.showControls ? 118 : 36)
         Behavior on y { NumberAnimation { duration: Theme.durMed; easing.type: Easing.OutCubic } }
-        visible: page.segment !== null && page.session.error === "" && !page.session.resolving
+        visible: !page.mini && page.segment !== null && page.session.error === "" && !page.session.resolving
         implicitHeight: 42
         iconName: "fast-forward"
         foreground: "#141518"
@@ -394,7 +418,7 @@ Rectangle {
     Rectangle {
         id: nextCard
         anchors.centerIn: parent
-        visible: page.finished && page.nextSeason.key !== undefined
+        visible: !page.mini && page.finished && page.nextSeason.key !== undefined
         width: Math.min(440, page.width - 48)
         height: nextRow.implicitHeight + 32
         radius: Theme.radiusXl
@@ -460,7 +484,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         height: 120
-        opacity: page.showControls ? 1 : 0
+        opacity: page.showControls && !page.mini ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.durMed } }
         HoverHandler {
@@ -551,7 +575,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 150
-        opacity: page.showControls ? 1 : 0
+        opacity: page.showControls && !page.mini ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: Theme.durMed } }
         HoverHandler {
@@ -732,6 +756,11 @@ Rectangle {
                     onReleased: Settings.volume = mpv.volume
                 }
                 PlayerButton {
+                    iconName: "picture-in-picture"
+                    tip: "Міні-плеєр поверх вікон (I)"
+                    onClicked: page.toggleMini()
+                }
+                PlayerButton {
                     iconName: page.fullscreen ? "corners-in" : "corners-out"
                     tip: "Повний екран (F)"
                     onClicked: page.toggleFullscreen()
@@ -761,7 +790,8 @@ Rectangle {
         else if (isKey(event, Qt.Key_N, [0x422])) session.next()
         else if (isKey(event, Qt.Key_P, [0x417])) session.prev()
         else if (isKey(event, Qt.Key_F, [0x410]) || event.key === Qt.Key_F11) toggleFullscreen()
-        else if (event.key === Qt.Key_Escape) { if (fullscreen) toggleFullscreen(); else close() }
+        else if (event.key === Qt.Key_Escape) { if (mini) toggleMini(); else if (fullscreen) toggleFullscreen(); else close() }
+        else if (isKey(event, Qt.Key_I, [0x428])) toggleMini()
         else event.accepted = false
         if (event.accepted) poke()
     }

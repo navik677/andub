@@ -170,6 +170,17 @@ Item {
                  [9000, () => { playerLog("auto ending"); Settings.autoSkip = false }],
                  [6000, () => playerLog("end")]])
         },
+        // mini[:back]: into the mini-player (and back); logs the window
+        "mini": () => {
+            const log = t => { playerLog(t); console.log("[mini] window " + [window.x, window.y, window.width, window.height]
+                + " flags=" + (window.flags & Qt.WindowStaysOnTopHint ? "top" : "normal") + " visibility=" + window.visibility + " grid=" + catalogPage.gridView.width) }
+            window.openDetails(2)
+            run([[4000, () => browse.currentItem.play(1)],
+                 [4000, () => { log("before"); player.item.toggleMini() }],
+                 [2500, () => { log("mini"); player.item.mpvPlayer.paused = true
+                                if (arg === "back") { player.item.toggleMini() } }],
+                 [2500, () => log(arg === "back" ? "restored" : "still mini")]])
+        },
         "skipshot": () => {
             window.openDetails(parseInt(arg || "1"))
             run([[5000, () => browse.currentItem.play(1)],
