@@ -189,6 +189,32 @@ Item {
                  [1200, () => { console.log("[lists] " + JSON.stringify(Library.lists) + " shown=" + Catalog.results.count); Catalog.savedList = "watching" }],
                  [800, () => { console.log("[lists] watching shown=" + Catalog.results.count); Catalog.savedList = "" }]])
         },
+        // room-host / room-join:<code>: names, chat, reactions, waiting for a stalled copy
+        "room-host": () => {
+            Settings.partyName = "Оля"
+            roomLog.start()
+            window.openDetails(0)
+            run([[3500, () => browse.currentItem.play(0)], [3000, () => { WatchParty.createRoom(); console.log("[room] code " + WatchParty.code) }],
+                 [16000, () => { WatchParty.say("Привіт! <b>дивимось</b>"); WatchParty.react("🔥") }],
+                 [6000, () => player.item.togglePause()], [3000, () => player.item.togglePause()],
+                 [12000, () => player.item.seekBy(60)], [6000, () => { player.item.partyChat.open(); player.item.poke() }]])
+        },
+        // The room goes to the next episode while both watch
+        "room-next": () => {
+            Settings.partyName = "Оля"
+            roomLog.start()
+            window.openDetails(0)
+            run([[3500, () => browse.currentItem.play(0)], [3000, () => { WatchParty.createRoom(); console.log("[room] code " + WatchParty.code) }],
+                 [15000, () => { console.log("[room] next"); player.item.session.next() }]])
+        },
+        "room-follow": () => { Settings.partyName = "Макс"; roomLog.start(); WatchParty.join(arg) },
+        "room-join": () => {
+            Settings.partyName = "Макс"
+            roomLog.start()
+            WatchParty.join(arg)
+            run([[13000, () => { WatchParty.say("О, вже бачу"); WatchParty.react("😂") }],
+                 [12000, () => { console.log("[room] stall on"); player.item.debugStall = true }], [6000, () => { console.log("[room] stall off"); player.item.debugStall = false }]])
+        },
         // everywhere:<query>: the search over all sources, logs how the results come in
         "everywhere": () => {
             Catalog.providerIndex = -1
@@ -224,6 +250,24 @@ Item {
         },
     })
 
+    Timer {
+        id: roomLog
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            const p = player.item, m = p ? p.mpvPlayer : null
+            console.log("[room] t=" + (Date.now() / 1000 % 1000).toFixed(1) + " with=" + WatchParty.names + " waitingFor=" + WatchParty.waitingFor
+                + (m ? " pos=" + m.position.toFixed(1) + " paused=" + m.paused + " held=" + p.held + " buffering=" + m.buffering : " no player"))
+        }
+    }
+    Connections {
+        target: WatchParty
+        enabled: roomLog.running
+        function onChatReceived(name, text, own) { console.log("[room] chat " + name + ": " + text + (own ? " (own)" : "")) }
+        function onReactionReceived(name, emoji) { console.log("[room] reaction " + name + " " + emoji) }
+        function onRemoteState(s) { console.log("[room] state by=" + s.by + " action=" + s.action + " paused=" + s.paused + " pos=" + s.position.toFixed(1)) }
+        function onWaitOver(p) { console.log("[room] wait over at " + p.toFixed(1)) }
+    }
     Timer {
         id: play
         interval: 2500
@@ -404,7 +448,7 @@ Item {
             case 1: WatchParty.createRoom(); console.log("[party] room " + WatchParty.code); interval = 40000; break
             case 2: console.log("[party] host: pause"); p.togglePause(); interval = 8000; break
             case 3: console.log("[party] host: play"); p.togglePause(); interval = 8000; break
-            case 4: console.log("[party] host: seek to 300"); p.mpvPlayer.seek(300); p.share(); interval = 15000; break
+            case 4: console.log("[party] host: seek to 300"); p.mpvPlayer.seek(300); p.share("seek"); interval = 15000; break
             case 5: console.log("[party] host: next episode"); p.session.next(); interval = 25000; break
             case 6: console.log("[party] host: done"); return
             }

@@ -150,6 +150,8 @@ ApplicationWindow {
     property double partyPendingAt: 0
     Connections {
         target: WatchParty
+        // In the player the chat is over the video
+        function onChatReceived(name, text, own) { if (!player.active && !own) Notifier.toast(name + ": " + text, false) }
         function onLinkOpened() {
             window.setMini(false)
             window.show()

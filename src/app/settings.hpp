@@ -29,6 +29,8 @@ class Settings : public QObject {
     Q_PROPERTY(bool autoSkip READ autoSkip WRITE setAutoSkip NOTIFY autoSkipChanged)
     // Look out for new episodes of the listed titles
     Q_PROPERTY(bool episodeNews READ episodeNews WRITE setEpisodeNews NOTIFY episodeNewsChanged)
+    // How the others in a watch-together room see this viewer; may be empty
+    Q_PROPERTY(QString partyName READ partyName WRITE setPartyName NOTIFY partyNameChanged)
     Q_PROPERTY(QString downloadsPath READ downloadsPath CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
 
@@ -54,6 +56,8 @@ public:
     void setAutoSkip(bool v);
     bool episodeNews() const { return episode_news_; }
     void setEpisodeNews(bool v);
+    QString partyName() const { return party_name_; }
+    void setPartyName(const QString& v);
     QString downloadsPath() const;
     QString version() const;
 
@@ -71,6 +75,7 @@ signals:
     void volumeChanged();
     void qualityChanged();
     void autoSkipChanged();
+    void partyNameChanged();
     void episodeNewsChanged();
 
 private:
@@ -82,6 +87,7 @@ private:
     double volume_ = 100.0;
     QString quality_;
     bool auto_skip_ = false;
+    QString party_name_;
     bool episode_news_ = true;
 };
 

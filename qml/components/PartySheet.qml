@@ -63,6 +63,15 @@ T.Popup {
             onClicked: WatchParty.createRoom()
         }
 
+        AppTextField {
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            text: Settings.partyName
+            hint: "Ваше ім'я для інших глядачів"
+            maximumLength: 24
+            onEditingFinished: Settings.partyName = text
+        }
+
         PartyStatus { visible: WatchParty.active; Layout.fillWidth: true }
 
         Rectangle {

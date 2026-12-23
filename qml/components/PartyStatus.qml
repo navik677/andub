@@ -6,7 +6,7 @@ import Andub
 RowLayout {
     spacing: 8
     readonly property string text: !WatchParty.connected ? "Підключення до кімнати…"
-                                   : WatchParty.others > 0 ? "У кімнаті ще " + WatchParty.others + " " + Theme.plural(WatchParty.others, "глядач", "глядачі", "глядачів")
+                                   : WatchParty.others > 0 ? "З вами: " + WatchParty.names.join(", ")
                                    : "Поки що ви тут самі. Надішліть посилання друзям"
     Rectangle {
         width: 8
@@ -17,6 +17,7 @@ RowLayout {
     Text {
         Layout.fillWidth: true
         text: parent.text
+        textFormat: Text.PlainText   // names come from other people
         color: Theme.text
         font.pixelSize: Theme.fontSm
         font.weight: Font.DemiBold

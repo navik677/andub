@@ -143,39 +143,27 @@ Flickable {
         Section {
             title: "Спільний перегляд"
             SettingRow {
+                label: "Ваше ім'я"
+                hint: "Його бачать інші в кімнаті: хто поставив паузу, хто пише. Без імені ви «Глядач»"
+                AppTextField {
+                    text: Settings.partyName
+                    hint: "Глядач"
+                    maximumLength: 24
+                    onEditingFinished: Settings.partyName = text
+                }
+            }
+            Divider {}
+            SettingRow {
                 visible: !WatchParty.active
                 label: "Приєднатися за посиланням"
                 hint: "Вставте посилання або код кімнати, який вам надіслали. Свою кімнату можна створити в плеєрі кнопкою «Разом»"
                 RowLayout {
                     spacing: 8
-                    T.TextField {
+                    AppTextField {
                         id: joinField
-                        implicitWidth: 230
-                        implicitHeight: 36
-                        leftPadding: 12
-                        rightPadding: 12
-                        color: Theme.text
-                        selectionColor: Theme.accentSoft
-                        selectedTextColor: Theme.text
-                        font.pixelSize: Theme.fontSm + 1
-                        verticalAlignment: TextInput.AlignVCenter
-                        selectByMouse: true
+                        hint: "Посилання або код"
                         onAccepted: joinButton.clicked()
                         onTextEdited: joinError.visible = false
-                        background: Rectangle {
-                            radius: Theme.radius
-                            color: Theme.dark ? Theme.surfaceHi : Theme.surface
-                            border.width: joinField.activeFocus ? 1.5 : 1
-                            border.color: joinField.activeFocus ? Theme.accent : Theme.lineStrong
-                            Text {
-                                x: joinField.leftPadding
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: joinField.text.length === 0
-                                text: "Посилання або код"
-                                color: Theme.textFaint
-                                font: joinField.font
-                            }
-                        }
                     }
                     AppButton {
                         id: joinButton
@@ -298,7 +286,8 @@ Flickable {
                         ["↑ ↓", "Гучність"], ["M", "Вимкнути звук"],
                         ["S", "Пропустити опенінг"], ["N / P", "Наступна / попередня серія"],
                         ["F", "Повний екран"], ["Ctrl+U", "Змінити апскейл"],
-                        ["[  ]", "Швидкість відтворення"], ["I", "Міні-плеєр"]
+                        ["[  ]", "Швидкість відтворення"], ["I", "Міні-плеєр"],
+                        ["Enter", "Чат у кімнаті"]
                     ]
                     RowLayout {
                         required property var modelData

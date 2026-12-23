@@ -121,6 +121,8 @@ qt_add_qml_module(andub
         qml/components/EpisodeTile.qml
         qml/components/NavRail.qml
         qml/components/MenuSheet.qml
+        qml/components/AppTextField.qml
+        qml/components/PartyChat.qml
         qml/components/MiniControls.qml
         qml/components/SeekBar.qml
         qml/components/VolumeSlider.qml

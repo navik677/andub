@@ -60,6 +60,7 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, host.width - 70)
                     text: toast.text
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.dark ? "#141518" : "#f4f4f6"
                     font.pixelSize: Theme.fontSm

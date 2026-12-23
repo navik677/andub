@@ -41,6 +41,7 @@ Settings::Settings() {
     if (volume_ < 0 || volume_ > 100) volume_ = 100;
     quality_ = get("quality", "");
     episode_news_ = get("episode_news", "1") == "1";
+    party_name_ = get("party_name", "");
     auto_skip_ = get("auto_skip", "0") == "1";
 }
 
@@ -99,6 +100,14 @@ void Settings::setEpisodeNews(bool v) {
     episode_news_ = v;
     put("episode_news", v ? "1" : "0");
     emit episodeNewsChanged();
+}
+
+void Settings::setPartyName(const QString& v) {
+    const QString name = v.simplified().left(24);
+    if (name == party_name_) return;
+    party_name_ = name;
+    put("party_name", name);
+    emit partyNameChanged();
 }
 
 QVariantList Settings::upscalerProfiles() const {
