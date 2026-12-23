@@ -64,6 +64,21 @@ int main() {
     anime::HistoryManager::mark_watched("anilibria", "999", "1");
     assert(anime::HistoryManager::is_watched("anilibria", "999", "1"));
     assert(!anime::HistoryManager::is_watched("anilibria", "999", "2"));
+    {
+        using HM = anime::HistoryManager;
+        HM::reset_title("a", "1");
+        HM::reset_title("b", "2");
+        HM::mark_watched("a", "1", "1");
+        HM::mark_watched("a", "1", "2");
+        HM::save_progress("a", "1", "3", 300, 1400);
+        HM::copy_title("a", "1", "b", "2", {"01", "2 серія", "2 серія", "3", "4"});
+        const auto w = HM::get_watched_episodes("b", "2");
+        assert((w == std::set<std::string>{"01", "2 серія"}));
+        const auto p = HM::get_progress("b", "2");
+        assert(p.size() == 1 && p.at("3").position == 300);
+        HM::reset_title("a", "1");
+        HM::reset_title("b", "2");
+    }
     std::cout << "HistoryManager test passed!\n";
 
     std::cout << "\nAll core C++ components verified successfully!\n";

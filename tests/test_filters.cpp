@@ -211,6 +211,28 @@ int main() {
         CHECK(pick_next_season(t("a", "Герой"), {t("c", "Герой 3")}) == -1);
     }
 
+    // --- the same title at another source
+    {
+        auto t = [](const char* ru, const char* en, int year, Kind kind = Kind::TV) {
+            Anime a;
+            a.title_ru = ru;
+            a.title_en = en;
+            a.year = year;
+            a.kind = kind;
+            return a;
+        };
+        const Anime cur = t("Герой щита 2", "Tate no Yuusha 2nd Season", 2022);
+        const auto same = [&](const Anime& c) { return pick_same_title(cur, {c}).size() == 1; };
+        CHECK(same(t("Герой щита [ТВ-2]", "", 2022)));
+        CHECK(same(t("Герой щита (2 сезон)", "", 0, Kind::Unknown)));
+        CHECK(same(t("Герой щита: другий сезон", "Tate no Yuusha 2", 2021)));
+        CHECK(!same(t("Герой щита", "Tate no Yuusha", 2022)));
+        CHECK(!same(t("Герой щита 3", "", 2023)));
+        CHECK(!same(t("Герой щита 2", "", 2010)));
+        CHECK(!same(t("Герой щита 2", "", 2022, Kind::Movie)));
+        CHECK(!same(t("Інший герой 2", "", 2022)));
+    }
+
     if (failures) {
         std::printf("%d check(s) failed\n", failures);
         return 1;

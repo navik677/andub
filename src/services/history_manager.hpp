@@ -3,6 +3,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace anime {
 
@@ -26,6 +27,11 @@ public:
     static void clear_progress(const std::string& provider, const std::string& anime_id, const std::string& episode_num);
     // episode number -> progress
     static std::map<std::string, EpisodeProgress> get_progress(const std::string& provider, const std::string& anime_id);
+
+    // The same title from another source: carries watched marks and positions
+    // over to it, matching episodes by number. `episodes`: numbers it has there.
+    static void copy_title(const std::string& from_provider, const std::string& from_id, const std::string& to_provider,
+                           const std::string& to_id, const std::vector<std::string>& episodes);
 
     // "Переглянути знову": forget watched marks and positions of one title
     static void reset_title(const std::string& provider, const std::string& anime_id);

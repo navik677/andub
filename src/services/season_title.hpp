@@ -7,6 +7,7 @@
 #include <QRegularExpression>
 #include <QString>
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -93,6 +94,34 @@ inline SeasonTitle parse_season_title(const std::string& title) {
     b.replace(QChar(0x451), QChar(0x435)); // ё
     static const auto not_word = season_re(R"([^\p{L}\p{N}]+)");
     out.base = b.replace(not_word, QStringLiteral(" ")).simplified();
+    return out;
+}
+
+// Candidates that are `current` itself on another site: same name, season and
+// part, no contradiction in what else is known.
+inline std::vector<int> pick_same_title(const Anime& current, const std::vector<Anime>& candidates) {
+    struct Place {
+        SeasonTitle ru, en;
+        int season, part;
+    };
+    auto place = [](const Anime& a) {
+        Place p{parse_season_title(a.title_ru), parse_season_title(a.title_en), 1, 1};
+        p.season = std::max(p.ru.season, a.title_en.empty() ? 1 : p.en.season);
+        p.part = std::max(p.ru.part, a.title_en.empty() ? 1 : p.en.part);
+        return p;
+    };
+    const Place cur = place(current);
+    std::vector<int> out;
+    for (size_t i = 0; i < candidates.size(); ++i) {
+        const Anime& c = candidates[i];
+        if (c.kind != Kind::Unknown && current.kind != Kind::Unknown &&
+            (c.kind == Kind::Movie) != (current.kind == Kind::Movie)) continue;
+        if (c.year > 0 && current.year > 0 && std::abs(c.year - current.year) > 1) continue;
+        const Place p = place(c);
+        const bool same = (!cur.ru.base.isEmpty() && cur.ru.base == p.ru.base) ||
+                          (cur.en.base.size() >= 4 && cur.en.base == p.en.base);
+        if (same && p.season == cur.season && p.part == cur.part) out.push_back(static_cast<int>(i));
+    }
     return out;
 }
 

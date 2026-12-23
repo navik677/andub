@@ -8,6 +8,7 @@
 #include "../services/download_service.hpp"
 #include "../services/favorites_manager.hpp"
 #include "../services/history_manager.hpp"
+#include "../services/next_season.hpp"
 #include "../services/player_service.hpp"
 #include <QQmlEngine>
 #include <QtConcurrent/QtConcurrentRun>
@@ -99,6 +100,12 @@ void Details::reload() {
             return;
         }
         reload_attempts_ = 0;
+        if (!carry_from_.id.empty() && !eps.empty()) {
+            std::vector<std::string> numbers;
+            for (const auto& e : eps) numbers.push_back(e.number);
+            HistoryManager::copy_title(carry_from_.provider, carry_from_.id, anime_.provider, anime_.id, numbers);
+            carry_from_ = {};
+        }
         std::map<std::string, EpisodeListModel::Progress> progress;
         for (const auto& [num, p] : HistoryManager::get_progress(anime_.provider, anime_.id)) {
             progress[num] = {p.duration > 0 ? p.position / p.duration : 0, p.position, p.updated};
@@ -127,6 +134,41 @@ void Details::rememberTitle() {
     r.finished = p.position <= 0 && episodes_.isWatched(i);
     r.updated = p.updated;
     Recent::instance()->touch(std::move(r));
+}
+
+QVariantList Details::elsewhere() const {
+    QVariantList out;
+    for (const auto& a : elsewhere_) {
+        out << QVariantMap{{"providerName", QString::fromStdString(ProviderRegistry::display_name(a.provider))},
+                           {"title", QString::fromStdString(a.title_ru.empty() ? a.title_en : a.title_ru)}};
+    }
+    return out;
+}
+
+void Details::findElsewhere() {
+    if (searched_) return;
+    searched_ = true;
+    for (const auto& source : ProviderRegistry::all()) {
+        if (source->name() == anime_.provider) continue;
+        ++sources_left_;
+        QtConcurrent::run([source, a = anime_] { return find_same_title(*source, a); })
+            .then(this, [this](std::vector<Anime> found) {
+                for (auto& a : found) elsewhere_.push_back(std::move(a));
+                // Nothing anywhere may be a network hiccup: let the next click ask again
+                if (--sources_left_ == 0 && elsewhere_.empty()) searched_ = false;
+                emit elsewhereChanged();
+            });
+    }
+    emit elsewhereChanged();
+}
+
+Details* Details::openElsewhere(int index) const {
+    if (index < 0 || index >= static_cast<int>(elsewhere_.size())) return nullptr;
+    const Anime& a = elsewhere_[static_cast<size_t>(index)];
+    auto* d = new Details(a, ProviderRegistry::by_name(a.provider));
+    d->carry_from_ = anime_; // its episodes load asynchronously, so this is in time
+    QQmlEngine::setObjectOwnership(d, QQmlEngine::JavaScriptOwnership);
+    return d;
 }
 
 void Details::setSavedList(const QString& list) {

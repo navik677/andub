@@ -40,8 +40,12 @@ Catalog::Catalog() : results_(this) {
     const QString saved = Settings::instance()->provider();
     const auto& all = ProviderRegistry::all();
     for (size_t i = 0; i < all.size(); ++i) {
-        if (QString::fromStdString(all[i]->name()) == saved) provider_index_ = static_cast<int>(i);
+        if (QString::fromStdString(all[i]->name()) == saved) provider_index_ = home_provider_ = static_cast<int>(i);
     }
+}
+
+std::shared_ptr<BaseProvider> Catalog::provider() const {
+    return ProviderRegistry::all()[static_cast<size_t>(std::max(0, provider_index_))];
 }
 
 QStringList Catalog::providers() const {
@@ -166,7 +170,12 @@ void Catalog::resetFilters() {
 }
 
 void Catalog::goHome() {
-    const bool changed = !filter_.empty() || !query_.isEmpty() || favorites_;
+    const bool changed = !filter_.empty() || !query_.isEmpty() || favorites_ || provider_index_ < 0;
+    if (provider_index_ < 0) { // "all sources" has no front page of its own
+        provider_index_ = home_provider_;
+        emit providerIndexChanged();
+        emit supportChanged();
+    }
     filter_ = CatalogFilter{};
     if (!query_.isEmpty()) {
         query_.clear();
@@ -205,9 +214,12 @@ void Catalog::restoreState(const QVariantMap& state) {
 
     const int provider = state.value("provider", provider_index_).toInt();
     const auto& all = ProviderRegistry::all();
-    if (provider >= 0 && provider < static_cast<int>(all.size()) && provider != provider_index_) {
+    if (provider >= -1 && provider < static_cast<int>(all.size()) && provider != provider_index_) {
         provider_index_ = provider;
-        Settings::instance()->setProvider(QString::fromStdString(all[static_cast<size_t>(provider)]->name()));
+        if (provider >= 0) {
+            home_provider_ = provider;
+            Settings::instance()->setProvider(QString::fromStdString(all[static_cast<size_t>(provider)]->name()));
+        }
         emit providerIndexChanged();
         changed = true;
     }
@@ -272,7 +284,10 @@ static void source_support(bool favorites, const BaseProvider& p, FilterSupport&
 QVariantMap Catalog::support() const {
     FilterSupport server;
     MetaSupport meta;
-    source_support(favorites_, *ProviderRegistry::all()[static_cast<size_t>(provider_index_)], server, meta);
+    // Sources differ too much to filter all of them at once
+    if (everywhere()) return {{"sort", 0}, {"years", 0}, {"season", 0}, {"kinds", 0}, {"airing", 0}, {"genres", 0},
+                              {"genresMulti", false}, {"age", 0}, {"sortTitle", 0}};
+    source_support(favorites_, *provider(), server, meta);
     return {
         {"sort", 1},
         {"sortUpdated", server.sort ? 2 : 0},
@@ -291,6 +306,7 @@ QVariantMap Catalog::support() const {
 }
 
 CatalogFilter Catalog::effectiveFilter() const {
+    if (everywhere()) return {};
     CatalogFilter f = filter_;
     const QVariantMap s = support();
     auto on = [&](const char* k) { return s.value(QString::fromLatin1(k)).toInt() > 0; };
@@ -314,9 +330,12 @@ CatalogFilter Catalog::effectiveFilter() const {
 
 void Catalog::setProviderIndex(int i) {
     const auto& all = ProviderRegistry::all();
-    if (i < 0 || i >= static_cast<int>(all.size()) || i == provider_index_) return;
+    if (i < -1 || i >= static_cast<int>(all.size()) || i == provider_index_) return;
     provider_index_ = i;
-    Settings::instance()->setProvider(QString::fromStdString(all[static_cast<size_t>(i)]->name()));
+    if (i >= 0) {
+        home_provider_ = i;
+        Settings::instance()->setProvider(QString::fromStdString(all[static_cast<size_t>(i)]->name()));
+    }
     emit providerIndexChanged();
     emit supportChanged();
     emit filterChanged(); // activeFilterCount depends on what the source supports
@@ -392,9 +411,14 @@ void Catalog::fetch(int page) {
         }
     }
 
+    if (everywhere()) {
+        searchEverywhere(text, filter, seq);
+        return;
+    }
+
     const bool favs = favorites_;
     const std::string list = saved_list_.toStdString();
-    auto provider = ProviderRegistry::all()[static_cast<size_t>(provider_index_)];
+    auto provider = this->provider();
     FilterSupport server;
     MetaSupport meta;
     source_support(favs, *provider, server, meta);
@@ -484,11 +508,60 @@ void Catalog::fetch(int page) {
     });
 }
 
+// Every source is asked at the same time and its hits are appended as they
+// come, so a slow site holds nobody up. Titles that contain the query go first;
+// whatever else the sites found is added once all have answered.
+void Catalog::searchEverywhere(const std::string& text, const CatalogFilter& filter, quint64 seq) {
+    loose_.clear();
+    replaced_ = false;
+    auto put = [this](std::vector<Anime> items) {
+        if (replaced_) {
+            results_.append(std::move(items));
+            return;
+        }
+        replaced_ = true;
+        results_.reset(std::move(items));
+        ++generation_;
+        emit generationChanged();
+    };
+    has_more_ = false;
+    page_ = 1;
+    if (text.empty() && filter.genres.empty()) {
+        put({});
+        loading_ = loading_more_ = false;
+        emit stateChanged();
+        return;
+    }
+    const auto& all = ProviderRegistry::all();
+    sources_left_ = static_cast<int>(all.size());
+    for (const auto& source : all) {
+        QtConcurrent::run([source, text, filter]() -> std::vector<Anime> {
+            try {
+                return source->browse(text, PAGE_SIZE, filter, 1);
+            } catch (...) {
+                return {};
+            }
+        }).then(this, [this, seq, text, put](std::vector<Anime> found) {
+            if (seq != seq_) return;
+            std::vector<Anime> close;
+            for (auto& a : found) {
+                const bool hit = text.empty() || utils::utf8_contains_ci(a.title_ru, text) ||
+                                 utils::utf8_contains_ci(a.title_en, text);
+                (hit ? close : loose_).push_back(std::move(a));
+            }
+            if (!close.empty()) put(std::move(close));
+            if (--sources_left_ == 0 && (!loose_.empty() || !replaced_)) put(std::exchange(loose_, {}));
+            loading_ = sources_left_ > 0 && !replaced_;
+            loading_more_ = sources_left_ > 0 && replaced_;
+            emit stateChanged();
+        });
+    }
+}
+
 Details* Catalog::openDetails(int row) {
     const Anime* a = results_.at(row);
     if (!a) return nullptr;
-    auto prov = favorites_ ? ProviderRegistry::by_name(a->provider)
-                           : ProviderRegistry::all()[static_cast<size_t>(provider_index_)];
+    auto prov = provider();
     if (!a->provider.empty()) prov = ProviderRegistry::by_name(a->provider);
     auto* d = new Details(*a, prov);
     QQmlEngine::setObjectOwnership(d, QQmlEngine::JavaScriptOwnership);

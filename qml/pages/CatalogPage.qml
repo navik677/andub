@@ -11,6 +11,7 @@ Item {
     readonly property bool frontPage: !favorites && Catalog.query === "" && Catalog.activeFilterCount === 0
 
     readonly property bool favorites: Catalog.favoritesMode
+    readonly property bool everywhere: !favorites && Catalog.providerIndex < 0
     readonly property bool narrow: width < 860
     readonly property int side: width >= 1280 ? 40 : (narrow ? 18 : 28)
     property string ambientPoster: ""
@@ -87,6 +88,7 @@ Item {
 
             AppButton {
                 id: sortButton
+                visible: !page.everywhere
                 readonly property var options: {
                     const sp = Catalog.support
                     return [
@@ -122,6 +124,7 @@ Item {
 
             AppButton {
                 id: filterButton
+                visible: !page.everywhere
                 kind: Catalog.activeFilterCount > 0 ? "primary" : "secondary"
                 iconName: "funnel"
                 text: page.narrow ? "" : (Catalog.activeFilterCount > 0 ? "Фільтри · " + Catalog.activeFilterCount : "Фільтри")
@@ -145,14 +148,17 @@ Item {
                 spacing: 8
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                model: Catalog.providers
-                currentIndex: Catalog.providerIndex
+                model: ["Усі джерела"].concat(Catalog.providers)
+                currentIndex: Catalog.providerIndex + 1
                 delegate: Chip {
                     required property string modelData
                     required property int index
                     text: modelData
-                    checked: index === Catalog.providerIndex
-                    onClicked: Catalog.providerIndex = index
+                    checked: index - 1 === Catalog.providerIndex
+                    onClicked: {
+                        Catalog.providerIndex = index - 1
+                        if (index === 0) page.focusSearch()
+                    }
                 }
             }
             ListView {
@@ -178,7 +184,7 @@ Item {
                 shortcutHint: page.narrow ? "" : "Ctrl K"
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: page.narrow ? 200 : Math.min(400, Math.max(260, page.width * 0.3))
-                placeholderText: page.favorites ? "Пошук у списках" : "Пошук аніме"
+                placeholderText: page.favorites ? "Пошук у списках" : page.everywhere ? "Пошук по всіх джерелах" : "Пошук аніме"
                 text: Catalog.query
                 onTextEdited: searchDebounce.restart()
                 onAccepted: { searchDebounce.stop(); Catalog.query = text }
@@ -382,7 +388,7 @@ Item {
                 rating: cell.rating
                 fresh: Library.revision >= 0 ? Library.fresh(cell.key) : 0
                 meta: [cell.year > 0 ? cell.year : "",
-                       page.favorites ? cell.providerName : (cell.ageRating || cell.status)]
+                       page.favorites || page.everywhere ? cell.providerName : (cell.ageRating || cell.status)]
                       .filter(s => s !== "").join("  ·  ")
                 entranceDelay: (Date.now() - page.entranceStart < 600) ? Math.min(cell.index, 20) * 28 : -1
                 onClicked: page.openAnime(cell.index)
@@ -429,15 +435,18 @@ Item {
         iconName: page.favorites ? "heart" : "magnifying-glass"
         title: {
             if (page.favorites && !Catalog.query && !Catalog.activeFilterCount) return "Тут поки порожньо"
+            if (page.everywhere && !Catalog.query) return "Пошук по всіх джерелах"
             return "Нічого не знайдено"
         }
         message: {
             if (page.favorites && !Catalog.query && !Catalog.activeFilterCount)
                 return "Додавайте тайтли до списків на їхній сторінці, і вони з'являться тут."
+            if (page.everywhere) return Catalog.query ? "Жодне з джерел не знайшло цього тайтлу. Спробуйте іншу назву, наприклад англійську."
+                                                      : "Почніть вводити назву, і всі джерела шукатимуть одночасно."
             if (Catalog.query || Catalog.activeFilterCount) return "Спробуйте інший запит або приберіть частину фільтрів. Частину фільтрів джерело перевіряє лише на кількох сторінках, тож прокрутка може знайти ще."
             return "Джерело не відповіло. Можливо, сайт тимчасово недоступний."
         }
-        actionText: (Catalog.query || Catalog.activeFilterCount) ? "Скинути фільтри"
+        actionText: page.everywhere && !Catalog.query ? "" : page.everywhere ? "Скинути пошук" : (Catalog.query || Catalog.activeFilterCount) ? "Скинути фільтри"
                     : (page.favorites ? "Перейти до каталогу" : "Спробувати ще раз")
         onAction: {
             if (Catalog.query || Catalog.activeFilterCount) {

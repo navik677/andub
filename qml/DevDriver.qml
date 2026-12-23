@@ -189,6 +189,26 @@ Item {
                  [1200, () => { console.log("[lists] " + JSON.stringify(Library.lists) + " shown=" + Catalog.results.count); Catalog.savedList = "watching" }],
                  [800, () => { console.log("[lists] watching shown=" + Catalog.results.count); Catalog.savedList = "" }]])
         },
+        // everywhere:<query>: the search over all sources, logs how the results come in
+        "everywhere": () => {
+            Catalog.providerIndex = -1
+            const log = t => { const by = {}
+                for (let i = 0; i < Catalog.results.count; ++i) { const n = Catalog.results.data(Catalog.results.index(i, 0), 266); by[n] = (by[n] || 0) + 1 }
+                console.log("[everywhere] " + t + ": " + Catalog.results.count + " " + JSON.stringify(by) + " loading=" + Catalog.loading + "/" + Catalog.loadingMore) }
+            run([[500, () => { log("empty"); Catalog.query = arg }], [1500, () => log("1.5 s")], [3000, () => log("4.5 s")], [8000, () => log("12.5 s")]])
+        },
+        // dub:<query>: opens the first hit, marks progress, finds it elsewhere and opens the first one there
+        "dub": () => {
+            Catalog.query = arg
+            const log = t => { const d = browse.currentItem.details
+                console.log("[dub] " + t + ": " + d.providerName + " / " + d.title + " watched=" + d.watchedCount + " resume=" + d.resumeNumber + "@" + d.resumePosition + " eps=" + d.episodes.count) }
+            run([[4000, () => window.openDetails(0)],
+                 [4000, () => { const s = browse.currentItem.details.createSession(0); s.reportPosition(0, 1390, 1400); s.reportPosition(1, 300, 1400)
+                                log("here"); browse.currentItem.details.findElsewhere() }],
+                 [12000, () => { console.log("[dub] elsewhere " + JSON.stringify(browse.currentItem.details.elsewhere) + " searching=" + browse.currentItem.details.searchingElsewhere)
+                                 const o = browse.currentItem.details.openElsewhere(0); if (o) browse.currentItem.openOther(o) }],
+                 [6000, () => log("there")]])
+        },
         // news: checks the listed titles at once (run after "lists" with a lowered "seen"/"latest" in favorites.json)
         "news": () => {
             window.navigate("favorites")

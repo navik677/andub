@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 #include <memory>
 #include "episode_list_model.hpp"
@@ -41,6 +42,11 @@ class Details : public QObject {
     // Anything to continue: a watched episode or a saved position
     Q_PROPERTY(bool hasProgress READ hasProgress NOTIFY progressChanged)
 
+    // The same title at other sources (other dubs), filled by findElsewhere():
+    // [{providerName, title}]
+    Q_PROPERTY(QVariantList elsewhere READ elsewhere NOTIFY elsewhereChanged)
+    Q_PROPERTY(bool searchingElsewhere READ searchingElsewhere NOTIFY elsewhereChanged)
+
 public:
     Details(Anime anime, std::shared_ptr<BaseProvider> provider, QObject* parent = nullptr);
 
@@ -65,7 +71,13 @@ public:
     double resumePosition() const;
     bool hasProgress() const { return watchedCount() > 0 || episodes_.lastInProgress() >= 0; }
 
+    QVariantList elsewhere() const;
+    bool searchingElsewhere() const { return sources_left_ > 0; }
+
     Q_INVOKABLE void reload();
+    Q_INVOKABLE void findElsewhere();
+    // Its page, with what was watched here carried over
+    Q_INVOKABLE anime::app::Details* openElsewhere(int index) const;
     Q_INVOKABLE anime::app::PlayerSession* createSession(int index);
     Q_INVOKABLE void playExternal(int index);
     Q_INVOKABLE void download(int index);
@@ -76,6 +88,7 @@ signals:
     void infoChanged();
     void savedListChanged();
     void loadingChanged();
+    void elsewhereChanged();
     void progressChanged();
 
 private:
@@ -89,6 +102,10 @@ private:
     QString saved_list_;
     bool loading_ = false;
     int reload_attempts_ = 0;
+    std::vector<Anime> elsewhere_;
+    int sources_left_ = 0;
+    bool searched_ = false;
+    Anime carry_from_;       // take its history once the episodes are known
 };
 
 } // namespace anime::app

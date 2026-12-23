@@ -29,6 +29,7 @@ class Catalog : public QObject {
 
     Q_PROPERTY(anime::app::AnimeListModel* results READ results CONSTANT)
     Q_PROPERTY(QStringList providers READ providers CONSTANT)
+    // Index into providers; -1 searches all of them
     Q_PROPERTY(int providerIndex READ providerIndex WRITE setProviderIndex NOTIFY providerIndexChanged)
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(bool favoritesMode READ favoritesMode WRITE setFavoritesMode NOTIFY favoritesModeChanged)
@@ -132,6 +133,9 @@ signals:
 private:
     Catalog();
     void fetch(int page);
+    void searchEverywhere(const std::string& text, const CatalogFilter& filter, quint64 seq);
+    bool everywhere() const { return provider_index_ < 0 && !favorites_; }
+    std::shared_ptr<BaseProvider> provider() const;
     void filterEdited();
     // The filter as the current source can honour it (unavailable parts dropped)
     CatalogFilter effectiveFilter() const;
@@ -139,7 +143,8 @@ private:
     AnimeListModel results_;
     QTimer filter_debounce_;
     CatalogFilter filter_;
-    int provider_index_ = 0;
+    int provider_index_ = 0;   // -1 = every source at once (search only)
+    int home_provider_ = 0;    // the last single source, for goHome()
     QString query_;
     bool favorites_ = false;
     QString saved_list_;
@@ -150,6 +155,9 @@ private:
     bool retried_ = false;   // the empty front page was already asked for again
     int page_ = 1;           // last server page fetched
     int generation_ = 0;
+    int sources_left_ = 0;          // searchEverywhere(): answers still to come
+    bool replaced_ = false;         // ... and whether the old results are gone
+    std::vector<Anime> loose_;      // ... hits whose title doesn't contain the query, shown last
     quint64 seq_ = 0;
 };
 

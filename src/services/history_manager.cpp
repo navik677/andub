@@ -112,6 +112,54 @@ std::map<std::string, EpisodeProgress> HistoryManager::get_progress(const std::s
     return out;
 }
 
+void HistoryManager::copy_title(const std::string& from_provider, const std::string& from_id,
+                                const std::string& to_provider, const std::string& to_id,
+                                const std::vector<std::string>& episodes) {
+    // "7", "07" and "7 серія" are one episode; without a number the text itself counts
+    auto norm = [](const std::string& s) {
+        const auto at = s.find_first_of("0123456789");
+        if (at == std::string::npos) return s;
+        const auto end = s.find_first_not_of("0123456789.", at);
+        return std::to_string(std::strtod(s.substr(at, end - at).c_str(), nullptr));
+    };
+    std::set<std::string> watched;
+    for (const auto& e : get_watched_episodes(from_provider, from_id)) watched.insert(norm(e));
+    std::map<std::string, EpisodeProgress> positions;
+    for (const auto& [e, p] : get_progress(from_provider, from_id)) positions[norm(e)] = p;
+    if (watched.empty() && positions.empty()) return;
+
+    std::lock_guard lock(g_mutex);
+    const std::string to = key_of(to_provider, to_id);
+    json::Value history = load(get_history_file()), saved = load(get_positions_file());
+    std::set<std::string> done;
+    {
+        const auto& have = static_cast<const json::Value&>(history)[to];
+        for (size_t i = 0; i < have.size(); ++i) done.insert(have[i].get_str());
+    }
+    bool history_changed = false, positions_changed = false;
+    std::set<std::string> handled; // several dubs may share a number
+    for (const auto& e : episodes) {
+        if (!handled.insert(e).second) continue;
+        const std::string n = norm(e);
+        if (watched.count(n)) {
+            if (done.count(e)) continue;
+            history[to].push_back(e);
+            history_changed = true;
+        } else if (auto it = positions.find(n); it != positions.end() && !done.count(e)) {
+            const auto& old = static_cast<const json::Value&>(saved)[to][e];
+            if (old["updated"].get_double() >= static_cast<double>(it->second.updated)) continue;
+            json::Value entry;
+            entry["position"] = it->second.position;
+            entry["duration"] = it->second.duration;
+            entry["updated"] = static_cast<double>(it->second.updated);
+            saved[to][e] = entry;
+            positions_changed = true;
+        }
+    }
+    if (history_changed) store(get_history_file(), history);
+    if (positions_changed) store(get_positions_file(), saved);
+}
+
 void HistoryManager::reset_title(const std::string& provider, const std::string& anime_id) {
     std::lock_guard lock(g_mutex);
     const std::string key = key_of(provider, anime_id);

@@ -273,6 +273,10 @@ ApplicationWindow {
                 }
             }
             onOpenNextSeason: key => window.openRecent(key, false)
+            onOpenOther: other => {
+                browse.push(detailsComponent, { details: other })
+                window.recordHistory()
+            }
             onPlay: index => {
                 const s = details.createSession(index)
                 if (s) player.open(s)

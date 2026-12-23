@@ -9,6 +9,7 @@ Item {
     signal back()
     signal play(int index)
     signal openNextSeason(string key)
+    signal openOther(Details other)
     // The season after this one, once this one is finished
     readonly property var nextSeason: Recent.revision >= 0 ? Recent.nextFor(details.key) : ({})
 
@@ -237,6 +238,26 @@ Item {
                             onClicked: {
                                 page.details.resetProgress()
                                 page.startEpisode(0)
+                            }
+                        }
+                        AppButton {
+                            id: dubButton
+                            implicitHeight: 44
+                            iconName: "microphone"
+                            text: page.narrow ? "" : "Інша озвучка"
+                            tip: "Знайти цей тайтл в інших джерелах; переглянуте й місце зупинки перенесуться"
+                            onClicked: { page.details.findElsewhere(); dubMenu.open() }
+                            MenuSheet {
+                                id: dubMenu
+                                y: parent.height + 6
+                                width: 340
+                                title: page.details.searchingElsewhere ? "Шукаю в інших джерелах…"
+                                       : page.details.elsewhere.length > 0 ? "Цей тайтл є також тут" : "В інших джерелах не знайдено"
+                                model: page.details.elsewhere.map((e, i) => ({ label: e.providerName + ":  " + e.title, value: i }))
+                                onPicked: v => {
+                                    const other = page.details.openElsewhere(v)
+                                    if (other) page.openOther(other)
+                                }
                             }
                         }
                         AppButton {
