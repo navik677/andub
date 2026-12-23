@@ -9,6 +9,8 @@
 ## Спільний перегляд
 - Сторінка запрошення лежить у `docs/watch/index.html`. Щоб посилання `https://navik677.github.io/andub/watch/#КОД` запрацювало, у репозиторії треба ввімкнути GitHub Pages: Settings → Pages → Deploy from a branch → `windows-port`, папка `/docs`.
 - Портативна версія не реєструє `andub://`, це робить лише інсталятор; там лишається вставити код у налаштуваннях.
+- Повідомлення: `hello`, `state` (з `act`: що зробив глядач), `ping`, `bye`, `chat`, `react`, `wait`; невідомі типи старі версії пропускають. Чужий текст показувати лише як PlainText або екранованим.
+- Чат, імена й очікування: `ANDUB_DEV_ACTION=room-host` і `room-join:<код>`; наступна серія в кімнаті: `room-next` і `room-follow:<код>`.
 - Перевірка двох копій на одному ПК: `ANDUB_DEV_ACTION=party-host` і `party-join:<код>`, кожна з власним `ANDUB_CONFIG_PARENT`, щоб не чіпати дані користувача.
 
 ## Нагадування
