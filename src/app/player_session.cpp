@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "notifier.hpp"
 #include "recent.hpp"
+#include "settings.hpp"
 #include "../services/history_manager.hpp"
 #include "../services/player_service.hpp"
 #include <QtConcurrent/QtConcurrentRun>
@@ -93,7 +94,7 @@ void PlayerSession::resolve(double start_at, bool alternative) {
     }).then(this, [this, req, alternative](Stream s) {
         if (req != request_) return; // user already switched episodes
         const Quality* q = alternative ? s.alternative(last_url_) : nullptr;
-        if (!q) q = s.best();
+        if (!q) q = s.preferred(Settings::instance()->quality().toStdString());
         if (!q || q->url.empty()) {
             if (++attempt_ < MAX_ATTEMPTS) { // the site may have hiccuped
                 QTimer::singleShot(700 * attempt_, this, [this, req] {
@@ -107,30 +108,74 @@ void PlayerSession::resolve(double start_at, bool alternative) {
             return;
         }
         resolving_ = false;
-        last_url_ = q->url;
-        std::string url = q->url;
-        if (auto p = url.find(":hls:manifest.m3u8"); p != std::string::npos) url = url.substr(0, p);
-        QVariantMap headers;
-        for (const auto& [k, v] : q->headers) headers.insert(QString::fromStdString(k), QString::fromStdString(v));
-        quality_ = QString::fromStdString(q->label);
+        const Quality chosen = *q;
         stream_ = std::move(s);
-        emit stateChanged();
-        emit streamReady(QString::fromStdString(url), headers, resume_at_);
+        play(chosen, resume_at_);
     });
+}
+
+void PlayerSession::play(const Quality& q, double start_at) {
+    last_url_ = q.url;
+    std::string url = q.url;
+    if (auto p = url.find(":hls:manifest.m3u8"); p != std::string::npos) url = url.substr(0, p);
+    QVariantMap headers;
+    for (const auto& [k, v] : q.headers) headers.insert(QString::fromStdString(k), QString::fromStdString(v));
+    quality_ = QString::fromStdString(q.label);
+    emit stateChanged();
+    emit streamReady(QString::fromStdString(url), headers, start_at);
+}
+
+void PlayerSession::setQuality(const QString& label, double position) {
+    Settings::instance()->setQuality(label);
+    if (resolving_) return; // the stream being resolved will use it
+    const Quality* q = stream_.preferred(label.toStdString());
+    if (!q || q->url.empty() || q->url == last_url_) return;
+    const Quality chosen = *q;
+    attempt_ = 0;
+    resume_at_ = std::max(0.0, position);
+    play(chosen, resume_at_);
+}
+
+QStringList PlayerSession::qualities() const {
+    std::vector<QString> labels;
+    for (const auto& q : stream_.qualities) {
+        const QString l = QString::fromStdString(q.label);
+        if (!q.url.empty() && !l.isEmpty() && std::find(labels.begin(), labels.end(), l) == labels.end()) labels.push_back(l);
+    }
+    std::stable_sort(labels.begin(), labels.end(), [](const QString& a, const QString& b) {
+        return std::atoi(a.toLatin1().constData()) > std::atoi(b.toLatin1().constData());
+    });
+    return QStringList(labels.begin(), labels.end());
+}
+
+QVariantList PlayerSession::segments() const {
+    QVariantList out;
+    if (index_ < 0 || index_ >= count()) return out;
+    const Episode& ep = episodes_[static_cast<size_t>(index_)];
+    auto add = [&out](const std::vector<int>& range, const QString& kind) {
+        // Unmarked episodes come as 0..0
+        if (range.size() != 2 || range[0] < 0 || range[1] - range[0] < 5) return;
+        out.append(QVariantMap{{"start", range[0]}, {"end", range[1]}, {"kind", kind}});
+    };
+    const auto skip = ep.meta.find("skip");
+    add(ep.opening_skip, skip != ep.meta.end() && skip->second == "ad" ? QStringLiteral("ad") : QStringLiteral("opening"));
+    add(ep.ending_skip, QStringLiteral("ending"));
+    return out;
 }
 
 void PlayerSession::openExternal(double position) {
     if (index_ < 0 || index_ >= count()) return;
     const Episode ep = episodes_[static_cast<size_t>(index_)];
-    if (const Quality* q = stream_.best(); q && !q->url.empty()) {
+    const std::string wanted = Settings::instance()->quality().toStdString();
+    if (const Quality* q = stream_.preferred(wanted); q && !q->url.empty()) {
         if (!PlayerService::play_external(*q, anime_.title_ru, &ep, position))
             Notifier::post(QStringLiteral("Не вдалося запустити mpv. Перевірте, що його встановлено."), true);
         return;
     }
-    QThreadPool::globalInstance()->start([anime = anime_, ep, prov = provider_, position] {
+    QThreadPool::globalInstance()->start([anime = anime_, ep, prov = provider_, position, wanted] {
         try {
             Stream s = prov->get_stream(anime, ep);
-            if (const Quality* q = s.best(); q && !q->url.empty()) {
+            if (const Quality* q = s.preferred(wanted); q && !q->url.empty()) {
                 if (!PlayerService::play_external(*q, anime.title_ru, &ep, position))
                     Notifier::post(QStringLiteral("Не вдалося запустити mpv. Перевірте, що його встановлено."), true);
                 return;

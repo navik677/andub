@@ -228,6 +228,27 @@ Flickable {
             }
             Divider {}
             SettingRow {
+                label: "Пропуск опенінгу й ендінгу"
+                hint: Settings.autoSkip ? "Перемотуються самі там, де джерело вказало їхній час. У кімнаті з іншими глядачами лишається кнопка"
+                                        : "Кнопка з'являється, поки вони грають, якщо джерело вказало їхній час"
+                Segmented {
+                    model: [{ label: "Кнопка", value: false }, { label: "Автоматично", value: true }]
+                    value: Settings.autoSkip
+                    onActivated: v => Settings.autoSkip = v
+                }
+            }
+            Divider {}
+            SettingRow {
+                label: "Якість відео"
+                hint: "Якщо в серії такої немає, береться найближча нижча"
+                Segmented {
+                    model: [{ label: "Найкраща", value: "" }, { label: "1080p", value: "1080p" }, { label: "720p", value: "720p" }, { label: "480p", value: "480p" }]
+                    value: Settings.quality
+                    onActivated: v => Settings.quality = v
+                }
+            }
+            Divider {}
+            SettingRow {
                 label: "Апскейл у вбудованому плеєрі"
                 hint: Settings.shadersAvailable
                       ? "Покращення картинки на відеокарті. Помітно, коли вікно більше за відео, найкраще у повноекранному режимі."
@@ -263,7 +284,8 @@ Flickable {
                         ["Пробіл", "Пауза"], ["← →", "Перемотка на 10 с"],
                         ["↑ ↓", "Гучність"], ["M", "Вимкнути звук"],
                         ["S", "Пропустити опенінг"], ["N / P", "Наступна / попередня серія"],
-                        ["F", "Повний екран"], ["Ctrl+U", "Змінити апскейл"]
+                        ["F", "Повний екран"], ["Ctrl+U", "Змінити апскейл"],
+                        ["[  ]", "Швидкість відтворення"], ["I", "Міні-плеєр"]
                     ]
                     RowLayout {
                         required property var modelData

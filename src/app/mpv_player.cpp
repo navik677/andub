@@ -278,6 +278,17 @@ void MpvPlayer::setMuted(bool m) {
     }
 }
 
+void MpvPlayer::setSpeed(double v) {
+    if (!shared_->mpv) return;
+    v = std::clamp(v, 0.25, 4.0);
+    // mpv keeps the pitch of the voices (audio-pitch-correction is on by default)
+    mpv_set_property_async(shared_->mpv, 0, "speed", MPV_FORMAT_DOUBLE, &v);
+    if (v != speed_) {
+        speed_ = v;
+        emit speedChanged();
+    }
+}
+
 void MpvPlayer::seek(double seconds) {
     if (!shared_->mpv) return;
     if (duration_ > 0) seconds = std::clamp(seconds, 0.0, duration_);

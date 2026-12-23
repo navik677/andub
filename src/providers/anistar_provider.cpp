@@ -275,6 +275,7 @@ std::vector<Episode> AniStarProvider::get_episodes(const Anime& anime) {
         if (std::regex_search(ep_body, adm, ad_re)) {
             try {
                 ep.opening_skip = {std::stoi(adm[1].str()), std::stoi(adm[2].str())};
+                ep.meta["skip"] = "ad"; // the site marks its advert, not the opening
             } catch (...) {}
         }
 

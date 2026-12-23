@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdlib>
 #include <string>
 #include <vector>
 #include <map>
@@ -22,6 +23,21 @@ struct Stream {
             }
         }
         return qualities.empty() ? nullptr : &qualities[0];
+    }
+
+    // The chosen quality, else the closest one below it, else the best.
+    // An empty label means the best there is.
+    const Quality* preferred(const std::string& label) const {
+        if (label.empty()) return best();
+        const int want = std::atoi(label.c_str());
+        const Quality* below = nullptr;
+        for (const auto& q : qualities) {
+            if (q.url.empty()) continue;
+            if (q.label == label) return &q;
+            const int h = std::atoi(q.label.c_str());
+            if (h > 0 && h < want && (!below || h > std::atoi(below->label.c_str()))) below = &q;
+        }
+        return below ? below : best();
     }
 
     // Another quality to try when `failed_url` doesn't play

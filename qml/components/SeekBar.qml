@@ -10,6 +10,7 @@ Item {
     readonly property bool dragging: mouse.pressed
     readonly property bool active: mouse.containsMouse || mouse.pressed
     property real dragValue: 0
+    property var segments: []   // [{start, end}] drawn on the track: opening, ending
     signal seekRequested(real seconds)
 
     implicitHeight: 24
@@ -33,6 +34,16 @@ Item {
             radius: parent.radius
             color: Qt.rgba(1, 1, 1, 0.3)
             width: bar.duration > 0 ? Math.min(1, bar.buffered / bar.duration) * parent.width : 0
+        }
+        Repeater {
+            model: bar.duration > 0 ? bar.segments : []
+            Rectangle {
+                required property var modelData
+                x: Math.min(1, modelData.start / bar.duration) * track.width
+                width: Math.min(track.width - x, (modelData.end - modelData.start) / bar.duration * track.width)
+                height: track.height
+                color: Qt.rgba(1, 1, 1, 0.45)
+            }
         }
         Rectangle {
             height: parent.height

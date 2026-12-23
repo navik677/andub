@@ -59,7 +59,7 @@ public:
     Q_INVOKABLE void copyLink();
     // What this copy plays now. Called on the user's own actions and every few
     // seconds while playing; repeated calls are merged.
-    Q_INVOKABLE void share(anime::app::PlayerSession* session, int index, double position, bool paused);
+    Q_INVOKABLE void share(anime::app::PlayerSession* session, int index, double position, bool paused, double speed);
     // Title page for what the room plays (the last state received)
     Q_INVOKABLE anime::app::Details* openRemote() const;
 
@@ -73,7 +73,7 @@ signals:
     void connectedChanged();
     void othersChanged();
     void syncedChanged();
-    // key, index, position (already moved on by the message's travel time), paused, title
+    // key, index, position (already moved on by the message's travel time), paused, speed, title
     void remoteState(const QVariantMap& state);
     // Someone came in: whoever is in sync and plays something answers with share().
     // Until a copy is in sync it only shares on its user's own actions, so a

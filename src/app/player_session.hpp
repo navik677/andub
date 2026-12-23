@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
@@ -34,6 +35,11 @@ class PlayerSession : public QObject {
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
     Q_PROPERTY(QString quality READ quality NOTIFY stateChanged)
     Q_PROPERTY(QVariantList episodes READ episodes CONSTANT)
+    // Labels the current stream offers, best first; quality is the one playing
+    Q_PROPERTY(QStringList qualities READ qualities NOTIFY stateChanged)
+    // Parts of the current episode the source marked, [{start, end, kind}] in
+    // seconds; kind: "opening" | "ending" | "ad"
+    Q_PROPERTY(QVariantList segments READ segments NOTIFY indexChanged)
 
 public:
     PlayerSession(Anime anime, std::vector<Episode> episodes, int index,
@@ -51,6 +57,8 @@ public:
     QString error() const { return error_; }
     QString quality() const { return quality_; }
     QVariantList episodes() const;
+    QStringList qualities() const;
+    QVariantList segments() const;
 
     Q_INVOKABLE void start(int index);
     Q_INVOKABLE void next() { if (hasNext()) start(index_ + 1); }
@@ -59,6 +67,9 @@ public:
     // The player could not open (or lost) the stream at `position`: resolve it
     // again, then try another quality, and only then report an error.
     Q_INVOKABLE void streamFailed(double position);
+    // Switches to another quality at `position` and remembers it for later
+    // episodes ("" = always the best one)
+    Q_INVOKABLE void setQuality(const QString& label, double position);
     // Hands the current stream to an external mpv window, resuming at `position`.
     Q_INVOKABLE void openExternal(double position);
     // Called by the player every few seconds, on episode switch and on close.
@@ -76,6 +87,7 @@ signals:
 
 private:
     void resolve(double start_at, bool alternative);
+    void play(const Quality& q, double start_at);
 
     static constexpr int MAX_ATTEMPTS = 3;
     int attempt_ = 0;         // automatic retries of the current episode

@@ -19,6 +19,7 @@ Rectangle {
     property bool fullscreen: false
     property int restoreVisibility: Window.Windowed
     readonly property bool menusOpen: upscaleMenu.opened || episodeMenu.opened || partySheet.opened
+                                       || speedMenu.opened || qualityMenu.opened
     property bool controlsVisible: true
     readonly property bool showControls: controlsVisible || mpv.paused || menusOpen || seekBar.dragging
                                          || session.resolving || session.error !== ""
@@ -35,11 +36,12 @@ Rectangle {
     property var remote: null
     property double remoteAt: 0
     function remotePosition() {
-        return remote.paused ? remote.position : remote.position + (Date.now() - remoteAt) / 1000
+        return remote.paused ? remote.position : remote.position + (Date.now() - remoteAt) / 1000 * (remote.speed || 1)
     }
     function share(position) {
-        if (WatchParty.active && playingIndex >= 0)
-            WatchParty.share(session, playingIndex, position === undefined ? mpv.position : position, mpv.paused)
+        if (!WatchParty.active || playingIndex < 0) return
+        if (position === undefined && mpv.duration <= 0) return // still opening: no position to give
+        WatchParty.share(session, playingIndex, position === undefined ? mpv.position : position, mpv.paused, mpv.speed)
     }
     function openParty() { partySheet.open() }   // DevDriver
     function togglePause() {
@@ -62,6 +64,10 @@ Rectangle {
             return
         }
         remote = null
+        if (s.speed && mpv.speed !== s.speed) {
+            mpv.speed = s.speed
+            osd.show("Швидкість у кімнаті " + speedLabel(s.speed))
+        }
         if (mpv.paused !== s.paused) {
             mpv.paused = s.paused
             osd.show(s.paused ? "Пауза в кімнаті" : "Відтворення в кімнаті")
@@ -110,6 +116,62 @@ Rectangle {
         poke()
         osd.show(message || ((sec > 0 ? "+" : "") + sec + " с"))
     }
+
+    // Opening / ending / advert under the playhead, if the source marked one
+    readonly property var segment: {
+        if (playingIndex !== session.index || mpv.duration <= 0) return null
+        for (const s of session.segments)
+            if (mpv.position >= s.start && mpv.position < s.end - 1) return s
+        return null
+    }
+    property var autoSkipped: ({})   // kinds already jumped over: rewinding into one means wanting to see it
+    onSegmentChanged: {
+        if (!segment || !Settings.autoSkip || autoSkipped[segment.kind]) return
+        if (WatchParty.active && WatchParty.others > 0) return // it would skip for the whole room
+        autoSkipped[segment.kind] = true
+        Qt.callLater(skipSegment)
+    }
+    // An ending with next to nothing after it leads straight to the next episode
+    readonly property bool segmentIsLast: segment !== null && segment.kind === "ending"
+                                          && session.hasNext && mpv.duration - segment.end < 15
+    function skipSegment() {
+        const s = segment
+        if (!s) return
+        const last = segmentIsLast
+        mpv.seek(s.end)
+        poke()
+        if (last) { session.next(); osd.show("Наступна серія"); return }
+        share()
+        osd.show(s.kind === "ad" ? "Рекламу пропущено" : s.kind === "ending" ? "Ендінг пропущено" : "Опенінг пропущено")
+    }
+    // S and the button in the bar: the marked part if one plays, else a usual opening's length
+    function skipOpening() {
+        if (segment) skipSegment()
+        else seekBy(85, "+85 с")
+    }
+
+    readonly property var speeds: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    function speedLabel(v) { return String(v).replace(".", ",") + "×" }
+    function setSpeed(v) {
+        mpv.speed = v
+        osd.show("Швидкість " + speedLabel(v))
+        share()
+    }
+    function stepSpeed(dir) {
+        const i = speeds.indexOf(mpv.speed)
+        const n = Math.max(0, Math.min(speeds.length - 1, (i < 0 ? speeds.indexOf(1) : i) + dir))
+        setSpeed(speeds[n])
+    }
+
+    // Set while the same episode reloads in another quality
+    property var switching: null
+    function setQuality(label) {
+        savePosition()
+        switching = { paused: mpv.paused }
+        session.setQuality(label, mpv.position)
+        switching = null
+    }
+
     function changeVolume(delta) {
         mpv.muted = false
         mpv.volume = Math.max(0, Math.min(100, mpv.volume + delta))
@@ -142,11 +204,20 @@ Rectangle {
         function onStreamReady(url, headers, start) {
             page.playingIndex = page.session.index
             page.finished = false
+            if (page.switching) {
+                const paused = page.switching.paused
+                mpv.load(url, headers, start)
+                if (paused) mpv.paused = true
+                osd.show("Якість " + page.session.quality)
+                return
+            }
+            page.autoSkipped = {}
             const r = page.remote
             if (r && r.index === page.session.index) {
                 // Joining the room where it is, not where this copy stopped last time
                 mpv.load(url, headers, page.remotePosition())
                 if (r.paused) mpv.paused = true
+                if (r.speed) mpv.speed = r.speed
                 page.remote = null
                 return
             }
@@ -164,7 +235,7 @@ Rectangle {
         function onDurationChanged() {
             if (page.remote && page.remote.index === page.playingIndex && mpv.duration > 0) {
                 const r = page.remote
-                page.applyRemote({ index: r.index, paused: r.paused, position: page.remotePosition() })
+                page.applyRemote({ index: r.index, paused: r.paused, speed: r.speed, position: page.remotePosition() })
             }
         }
     }
@@ -297,6 +368,28 @@ Rectangle {
         NumberAnimation { id: osdFade; target: osd; property: "opacity"; to: 0; duration: 220 }
     }
 
+    // The opening, ending or advert playing now
+    AppButton {
+        id: skipButton
+        anchors.right: parent.right
+        anchors.rightMargin: 24
+        y: parent.height - height - (page.showControls ? 118 : 36)
+        Behavior on y { NumberAnimation { duration: Theme.durMed; easing.type: Easing.OutCubic } }
+        visible: page.segment !== null && page.session.error === "" && !page.session.resolving
+        implicitHeight: 42
+        iconName: "fast-forward"
+        foreground: "#141518"
+        background: Rectangle {
+            radius: Theme.radius
+            color: skipButton.hovered ? "#ffffff" : Qt.rgba(1, 1, 1, 0.9)
+        }
+        text: !page.segment ? "" : page.segment.kind === "ad" ? "Пропустити рекламу"
+              : page.segment.kind === "opening" ? "Пропустити опенінг"
+              : page.segmentIsLast ? "Наступна серія" : "Пропустити ендінг"
+        focusPolicy: Qt.NoFocus
+        onClicked: page.skipSegment()
+    }
+
     // Season finished: offer the next one
     Rectangle {
         id: nextCard
@@ -421,23 +514,6 @@ Rectangle {
                     elide: Text.ElideRight
                 }
             }
-            Rectangle {
-                visible: page.session.quality !== ""
-                Layout.preferredHeight: 24
-                Layout.preferredWidth: qText.implicitWidth + 14
-                radius: Theme.radiusSm
-                color: "transparent"
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.35)
-                Text {
-                    id: qText
-                    anchors.centerIn: parent
-                    text: page.session.quality
-                    color: "#ffffff"
-                    font.pixelSize: Theme.fontXs
-                    font.weight: Font.Bold
-                }
-            }
             AppButton {
                 kind: WatchParty.active ? "primary" : "ghost"
                 compact: true
@@ -521,6 +597,7 @@ Rectangle {
                     position: mpv.position
                     duration: mpv.duration
                     buffered: mpv.buffered
+                    segments: page.playingIndex === page.session.index ? page.session.segments : []
                     onSeekRequested: s => { mpv.seek(s); page.share(); page.poke(true) }
                 }
                 Text {
@@ -562,9 +639,9 @@ Rectangle {
                     compact: true
                     iconName: "fast-forward"
                     foreground: "#ffffff"
-                    text: "Опенінг"
-                    tip: "Пропустити опенінг, +85 с (S)"
-                    onClicked: page.seekBy(85, "Опенінг пропущено")
+                    text: "+85 с"
+                    tip: "Пропустити опенінг (S)"
+                    onClicked: page.skipOpening()
                 }
 
                 Item { Layout.fillWidth: true }
@@ -583,6 +660,45 @@ Rectangle {
                         model: page.session.episodes.map((e, i) => ({
                             label: e.title ? e.number + ". " + e.title : "Серія " + e.number, value: i }))
                         onPicked: v => page.session.start(v)
+                        onClosed: page.forceActiveFocus()
+                    }
+                }
+                AppButton {
+                    kind: "ghost"
+                    compact: true
+                    foreground: mpv.speed !== 1 ? Theme.accent : "#ffffff"
+                    text: page.speedLabel(mpv.speed)
+                    tip: "Швидкість ([ та ])"
+                    onClicked: speedMenu.open()
+                    MenuSheet {
+                        id: speedMenu
+                        y: -height - 10
+                        x: parent.width - width
+                        width: 180
+                        title: "Швидкість"
+                        value: mpv.speed
+                        model: page.speeds.map(v => ({ label: v === 1 ? "Звичайна" : page.speedLabel(v), value: v }))
+                        onPicked: v => page.setSpeed(v)
+                        onClosed: page.forceActiveFocus()
+                    }
+                }
+                AppButton {
+                    visible: page.session.quality !== ""
+                    kind: "ghost"
+                    compact: true
+                    foreground: "#ffffff"
+                    text: page.session.quality
+                    tip: page.session.qualities.length > 1 ? "Якість відео" : "Джерело дає лише цю якість"
+                    onClicked: if (page.session.qualities.length > 1) qualityMenu.open()
+                    MenuSheet {
+                        id: qualityMenu
+                        y: -height - 10
+                        x: parent.width - width
+                        width: 200
+                        title: "Якість відео"
+                        value: Settings.quality === "" ? "" : page.session.quality
+                        model: [{ label: "Найкраща", value: "" }].concat(page.session.qualities.map(q => ({ label: q, value: q })))
+                        onPicked: v => page.setQuality(v)
                         onClosed: page.forceActiveFocus()
                     }
                 }
@@ -639,7 +755,9 @@ Rectangle {
         else if (event.key === Qt.Key_Up) changeVolume(5)
         else if (event.key === Qt.Key_Down) changeVolume(-5)
         else if (isKey(event, Qt.Key_M, [0x42C])) { mpv.muted = !mpv.muted; osd.show(mpv.muted ? "Звук вимкнено" : "Звук увімкнено") }
-        else if (isKey(event, Qt.Key_S, [0x406, 0x42B])) seekBy(85, "Опенінг пропущено")
+        else if (isKey(event, Qt.Key_S, [0x406, 0x42B])) skipOpening()
+        else if (isKey(event, Qt.Key_BracketLeft, [0x425])) stepSpeed(-1)
+        else if (isKey(event, Qt.Key_BracketRight, [0x407, 0x42A])) stepSpeed(1)
         else if (isKey(event, Qt.Key_N, [0x422])) session.next()
         else if (isKey(event, Qt.Key_P, [0x417])) session.prev()
         else if (isKey(event, Qt.Key_F, [0x410]) || event.key === Qt.Key_F11) toggleFullscreen()

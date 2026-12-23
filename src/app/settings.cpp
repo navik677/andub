@@ -39,6 +39,8 @@ Settings::Settings() {
     upscaler_ = get("upscaler", "off");
     volume_ = get("volume", "100").toDouble();
     if (volume_ < 0 || volume_ > 100) volume_ = 100;
+    quality_ = get("quality", "");
+    auto_skip_ = get("auto_skip", "0") == "1";
 }
 
 void Settings::setTheme(const QString& v) {
@@ -75,6 +77,20 @@ void Settings::setVolume(double v) {
     volume_ = v;
     put("volume", QString::number(static_cast<int>(v)));
     emit volumeChanged();
+}
+
+void Settings::setQuality(const QString& v) {
+    if (v == quality_) return;
+    quality_ = v;
+    put("quality", v);
+    emit qualityChanged();
+}
+
+void Settings::setAutoSkip(bool v) {
+    if (v == auto_skip_) return;
+    auto_skip_ = v;
+    put("auto_skip", v ? "1" : "0");
+    emit autoSkipChanged();
 }
 
 QVariantList Settings::upscalerProfiles() const {

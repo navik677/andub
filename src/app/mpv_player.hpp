@@ -23,6 +23,7 @@ class MpvPlayer : public QQuickFramebufferObject {
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
+    Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
     Q_PROPERTY(bool hasMedia READ hasMedia NOTIFY hasMediaChanged)
     Q_PROPERTY(QString upscaler READ upscaler WRITE setUpscaler NOTIFY upscalerChanged)
@@ -42,6 +43,8 @@ public:
     void setVolume(double v);
     bool muted() const { return muted_; }
     void setMuted(bool m);
+    double speed() const { return speed_; }
+    void setSpeed(double v);
     bool buffering() const { return buffering_; }
     bool hasMedia() const { return has_media_; }
     QString upscaler() const { return upscaler_; }
@@ -63,6 +66,7 @@ signals:
     void pausedChanged();
     void volumeChanged();
     void mutedChanged();
+    void speedChanged();
     void bufferingChanged();
     void hasMediaChanged();
     void upscalerChanged();
@@ -84,6 +88,7 @@ private:
     bool paused_ = false;
     double volume_ = 100;
     bool muted_ = false;
+    double speed_ = 1;
     bool buffering_ = false;
     bool has_media_ = false;
     bool loading_ = false;

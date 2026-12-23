@@ -204,10 +204,12 @@ void WatchParty::onMessage(const QJsonObject& m) {
     // On their clock: how long ago they were at `pos` (clocks are a little off, so bounded)
     const double age = std::clamp(now_ms() - static_cast<qint64>(m.value(QStringLiteral("at")).toDouble()),
                                   qint64(0), qint64(3000)) / 1000.0;
+    const double speed = std::clamp(m.value(QStringLiteral("speed")).toDouble(1), 0.25, 4.0); // 2.7.0 doesn't send it
     QVariantMap s;
     s[QStringLiteral("key")] = m.value(QStringLiteral("key")).toString();
     s[QStringLiteral("index")] = m.value(QStringLiteral("index")).toInt();
-    s[QStringLiteral("position")] = m.value(QStringLiteral("pos")).toDouble() + (paused ? 0 : age);
+    s[QStringLiteral("position")] = m.value(QStringLiteral("pos")).toDouble() + (paused ? 0 : age * speed);
+    s[QStringLiteral("speed")] = speed;
     s[QStringLiteral("paused")] = paused;
     s[QStringLiteral("title")] = QString::fromStdString(remote_anime_.title_ru.empty() ? remote_anime_.title_en
                                                                                       : remote_anime_.title_ru);
@@ -215,7 +217,7 @@ void WatchParty::onMessage(const QJsonObject& m) {
     emit remoteState(s);
 }
 
-void WatchParty::share(PlayerSession* session, int index, double position, bool paused) {
+void WatchParty::share(PlayerSession* session, int index, double position, bool paused, double speed) {
     if (!active() || !session) return;
     Anime a = session->anime();
     // Only what finding the title again needs; ntfy messages are limited to 4 KB
@@ -229,6 +231,7 @@ void WatchParty::share(PlayerSession* session, int index, double position, bool 
     m[QStringLiteral("index")] = index;
     m[QStringLiteral("pos")] = std::max(0.0, position);
     m[QStringLiteral("paused")] = paused;
+    m[QStringLiteral("speed")] = speed;
     pending_state_ = m;
     remote_anime_ = session->anime();
     setSynced(true);

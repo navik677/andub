@@ -27,6 +27,7 @@ Item {
         interval: 2500
         running: true
         onTriggered: {
+            if (scenarios[what]) { scenarios[what](); return }
             if (what === "hide") {
                 window.openDetails(0)
                 hideStep.start()
@@ -130,6 +131,53 @@ Item {
             if (what !== "details") play.start()
         }
     }
+    // Newer scenarios: a list of [ms to wait, function], run in order
+    function run(steps) { runner.steps = steps; runner.next() }
+    Timer {
+        id: runner
+        property var steps: []
+        function next() {
+            if (steps.length === 0) return
+            interval = steps[0][0]
+            start()
+        }
+        onTriggered: {
+            const f = steps[0][1]
+            steps = steps.slice(1)
+            f()
+            next()
+        }
+    }
+    function playerLog(tag) {
+        const p = player.item, m = p ? p.mpvPlayer : null
+        console.log("[" + what + "] " + tag + (m ? ": ep=" + p.session.index + " pos=" + m.position.toFixed(1) + "/" + Math.round(m.duration)
+            + " paused=" + m.paused + " speed=" + m.speed + " quality=" + p.session.quality + "/" + p.session.qualities
+            + " segment=" + (p.segment ? p.segment.kind : "-") : ": no player"))
+    }
+    readonly property var scenarios: ({
+        // skip:<row>: opening and ending of the second episode, by hand and automatically; speed; quality
+        "skip": () => {
+            window.openDetails(parseInt(arg || "1"))
+            const seg = k => player.item.session.segments.find(s => s.kind === k)
+            run([[5000, () => browse.currentItem.play(1)],
+                 [9000, () => { console.log("[skip] " + JSON.stringify(player.item.session.segments)); player.item.mpvPlayer.seek(seg("opening").start + 5) }],
+                 [4000, () => { playerLog("in opening"); player.item.skipSegment() }],
+                 [4000, () => { playerLog("after button"); player.item.setSpeed(2) }],
+                 [4000, () => { playerLog("4 s at 2x"); player.item.setSpeed(1); player.item.setQuality("480p") }],
+                 [7000, () => { playerLog("480p"); player.item.setQuality(""); }],
+                 [7000, () => { playerLog("best"); Settings.autoSkip = true; player.item.mpvPlayer.seek(seg("opening").start - 3) }],
+                 [9000, () => { playerLog("auto opening"); player.item.mpvPlayer.seek(seg("ending").start - 3) }],
+                 [9000, () => { playerLog("auto ending"); Settings.autoSkip = false }],
+                 [6000, () => playerLog("end")]])
+        },
+        "skipshot": () => {
+            window.openDetails(parseInt(arg || "1"))
+            run([[5000, () => browse.currentItem.play(1)],
+                 [8000, () => player.item.mpvPlayer.seek(player.item.session.segments[0].start + 5)],
+                 [3000, () => { player.item.mpvPlayer.paused = true; player.item.poke() }]])
+        },
+    })
+
     Timer {
         id: play
         interval: 2500

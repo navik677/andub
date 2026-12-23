@@ -260,6 +260,7 @@ ApplicationWindow {
                 item.remoteAt = window.partyPendingAt
                 window.partyPending = null
             }
+            if (devAction !== "") item.mpvPlayer.muted = true // test runs stay silent
             item.forceActiveFocus()
         }
     }

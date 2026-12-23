@@ -23,6 +23,10 @@ class Settings : public QObject {
     Q_PROPERTY(QVariantList upscalerProfiles READ upscalerProfiles CONSTANT)
     Q_PROPERTY(bool shadersAvailable READ shadersAvailable CONSTANT)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    // Video quality to start with ("1080p"...); empty = the best available
+    Q_PROPERTY(QString quality READ quality WRITE setQuality NOTIFY qualityChanged)
+    // Jump over openings and endings the source has marked, without asking
+    Q_PROPERTY(bool autoSkip READ autoSkip WRITE setAutoSkip NOTIFY autoSkipChanged)
     Q_PROPERTY(QString downloadsPath READ downloadsPath CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
 
@@ -42,6 +46,10 @@ public:
     bool shadersAvailable() const;
     double volume() const { return volume_; }
     void setVolume(double v);
+    QString quality() const { return quality_; }
+    void setQuality(const QString& v);
+    bool autoSkip() const { return auto_skip_; }
+    void setAutoSkip(bool v);
     QString downloadsPath() const;
     QString version() const;
 
@@ -57,6 +65,8 @@ signals:
     void externalPlayerChanged();
     void upscalerChanged();
     void volumeChanged();
+    void qualityChanged();
+    void autoSkipChanged();
 
 private:
     Settings();
@@ -65,6 +75,8 @@ private:
     bool external_ = false;
     QString upscaler_;
     double volume_ = 100.0;
+    QString quality_;
+    bool auto_skip_ = false;
 };
 
 } // namespace anime::app
