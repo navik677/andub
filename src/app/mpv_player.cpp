@@ -5,6 +5,8 @@
 
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
+#include <QOpenGLFunctions>
+#include <QPointer>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
 #include <atomic>
@@ -106,10 +108,29 @@ void on_wakeup(void* ctx) {
     }
 }
 
+// Windows may show a window's new frame while the GPU is still drawing it. With
+// an upscaler on, a frame can take longer than one screen refresh, and what gets
+// shown is a checkerboard of 16x16 tiles, black where nothing is drawn yet (seen
+// on NVIDIA when seeking). So wait for the whole frame, video and controls,
+// before Qt presents it.
+void finish_frames_of(QQuickWindow* window, QObject* player) {
+    QObject::connect(window, &QQuickWindow::afterRendering, player, [window] {
+        // Render thread. Qt only records its commands until here; this submits them
+        window->beginExternalCommands();
+        if (QOpenGLContext* ctx = QOpenGLContext::currentContext(); ctx) ctx->functions()->glFinish();
+        window->endExternalCommands();
+    }, Qt::DirectConnection);
+}
+
 } // namespace
 
 MpvPlayer::MpvPlayer(QQuickItem* parent) : QQuickFramebufferObject(parent), shared_(std::make_shared<MpvShared>()) {
     inhibitor_ = new ScreenInhibitor(this);
+    connect(this, &QQuickItem::windowChanged, this, [this, last = QPointer<QQuickWindow>()](QQuickWindow* w) mutable {
+        if (last) disconnect(last, &QQuickWindow::afterRendering, this, nullptr);
+        last = w;
+        if (w) finish_frames_of(w, this);
+    });
 
     // mpv parses numbers with the C locale
     std::setlocale(LC_NUMERIC, "C");
