@@ -55,6 +55,13 @@ Item {
         header: Item {
             width: grid.width - grid.leftMargin - grid.rightMargin + grid.gap
             height: hero.implicitHeight + 156
+            // It grows when the countdown or the synopsis comes in: a page still at
+            // its top stays there (the view would keep the episodes in place instead)
+            property real lastHeight: 0
+            onHeightChanged: {
+                if (grid.contentY <= -lastHeight + 40) Qt.callLater(() => grid.contentY = grid.originY)
+                lastHeight = height
+            }
 
             Backdrop {
                 x: -grid.leftMargin
@@ -145,6 +152,58 @@ Item {
                                 color: Theme.text
                                 font.pixelSize: Theme.fontMd
                                 font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+
+                    // Countdown to the next episode
+                    Rectangle {
+                        id: airing
+                        readonly property var next: Schedule.revision >= 0 ? Schedule.next(page.details.key) : ({})
+                        property double now: Date.now()
+                        readonly property real remaining: next.at !== undefined ? (next.at - now) / 1000 : 0
+                        visible: next.at !== undefined
+                        Layout.topMargin: 16
+                        Layout.maximumWidth: parent.width
+                        implicitWidth: airRow.implicitWidth + 28
+                        implicitHeight: airRow.implicitHeight + 20
+                        radius: Theme.radiusLg
+                        color: Theme.accentSoft
+                        Timer {
+                            interval: 1000
+                            repeat: true
+                            triggeredOnStart: true
+                            running: airing.visible && page.visible && airing.remaining > -1
+                            onTriggered: airing.now = Date.now()
+                        }
+                        RowLayout {
+                            id: airRow
+                            anchors.fill: parent
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+                            spacing: 12
+                            Icon { name: "clock"; size: 22; color: Theme.accent }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: airing.remaining > 0 ? "Серія " + airing.next.episode + " через " + Theme.countdown(airing.remaining, false)
+                                                          : "Серія " + airing.next.episode + " вже вийшла в Японії"
+                                    color: Theme.text
+                                    font.pixelSize: Theme.fontLg
+                                    font.weight: Font.Bold
+                                    font.features: { "tnum": 1 }
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: airing.remaining > 0 ? "Вихід у Японії: " + airing.next.date + ". Озвучка з'явиться пізніше"
+                                                          : "Озвучка з'явиться пізніше"
+                                    color: Theme.textMuted
+                                    font.pixelSize: Theme.fontXs
+                                    elide: Text.ElideRight
+                                }
                             }
                         }
                     }

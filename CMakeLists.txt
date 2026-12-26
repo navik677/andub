@@ -46,6 +46,7 @@ add_library(andub_core STATIC
     src/services/history_manager.cpp
     src/services/recent_manager.cpp
     src/services/next_season.cpp
+    src/services/air_schedule.cpp
     src/services/favorites_manager.cpp
     src/services/download_service.cpp
     src/services/upscaler.cpp
@@ -72,6 +73,7 @@ qt_add_executable(andub WIN32
     src/app/details.cpp src/app/details.hpp
     src/app/recent.cpp src/app/recent.hpp
     src/app/library.cpp src/app/library.hpp
+    src/app/schedule.cpp src/app/schedule.hpp
     src/app/system_notice.cpp src/app/system_notice.hpp
     src/app/updater.cpp src/app/updater.hpp
     src/app/watch_party.cpp src/app/watch_party.hpp
@@ -154,6 +156,7 @@ qt_add_qml_module(andub
         resources/icons/caret-right.svg
         resources/icons/chat-circle.svg
         resources/icons/check.svg
+        resources/icons/clock.svg
         resources/icons/copy.svg
         resources/icons/check-circle.svg
         resources/icons/check-circle-fill.svg

@@ -155,6 +155,20 @@ Item {
             + " segment=" + (p.segment ? p.segment.kind : "-") : ": no player"))
     }
     readonly property var scenarios: ({
+        // idle: does nothing (the window is driven from outside)
+        "idle": () => {},
+        // airing:<query>: the first hit's page, logs its countdown
+        "airing": () => {
+            Catalog.query = arg
+            const log = () => console.log("[airing] " + browse.currentItem.details.key + " rev=" + Schedule.revision + " " + JSON.stringify(Schedule.next(browse.currentItem.details.key)))
+            run([[4000, () => window.openDetails(0)], [100, log], [4000, log], [4000, log]])
+        },
+        // seeks:<file>: jumps around a local file every half a second, to look for torn frames
+        "seeks": () => {
+            window.openDetails(0)
+            const jump = () => { player.item.mpvPlayer.seek(2 + Math.random() * 60); run([[450, jump]]) }
+            run([[4000, () => browse.currentItem.play(0)], [4000, () => player.item.mpvPlayer.load("file:///" + arg, {})], [2000, jump]])
+        },
         // skip:<row>: opening and ending of the second episode, by hand and automatically; speed; quality
         "skip": () => {
             window.openDetails(parseInt(arg || "1"))

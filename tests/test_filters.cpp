@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include "models/catalog_match.hpp"
+#include "services/air_schedule.hpp"
 #include "services/season_title.hpp"
 #include "services/update_info.hpp"
 
@@ -231,6 +232,30 @@ int main() {
         CHECK(!same(t("Герой щита 2", "", 2010)));
         CHECK(!same(t("Герой щита 2", "", 2022, Kind::Movie)));
         CHECK(!same(t("Інший герой 2", "", 2022)));
+    }
+
+    // --- countdown to the next episode
+    {
+        const auto found = json::Value::parse(R"([
+            {"id": 1, "name": "Ao Ashi", "russian": "Аой Ашито", "kind": "tv", "aired_on": "2022-04-09"},
+            {"id": 2, "name": "Ao Ashi 2nd Season", "russian": "Аой Ашито 2", "kind": "tv", "aired_on": "2026-10-04"},
+            {"id": 3, "name": "Kaijuu", "russian": null, "kind": "tv", "aired_on": null}])");
+        Anime a;
+        a.title_ru = "Аой Ашито [ТВ-2]";
+        a.year = 2026;
+        CHECK(pick_mal_id(a, found) == 2);
+        a.title_ru = "Аой Ашито 3";
+        CHECK(pick_mal_id(a, found) == 0);
+        a.title_ru = "";
+        a.title_en = "Kaijuu";
+        CHECK(pick_mal_id(a, found) == 3);
+        CHECK(pick_mal_id(a, json::Value::parse("[]")) == 0);
+
+        const auto next = parse_next_episode(json::Value::parse(
+            R"({"data":{"Media":{"nextAiringEpisode":{"airingAt":1806840000,"episode":1181}}}})"));
+        CHECK(next && next->episode == 1181 && next->airs_at == 1806840000);
+        CHECK(!parse_next_episode(json::Value::parse(R"({"data":{"Media":{"nextAiringEpisode":null}}})")));
+        CHECK(!parse_next_episode(json::Value::parse(R"({"data":{"Media":null}})")));
     }
 
     if (failures) {

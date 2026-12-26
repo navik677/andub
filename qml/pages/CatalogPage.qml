@@ -47,6 +47,22 @@ Item {
         onTriggered: page.ambientPoster = pending
     }
 
+    // Countdowns to new episodes, only in the viewer's lists
+    property double now: Date.now()
+    Timer {
+        interval: 30000
+        repeat: true
+        triggeredOnStart: true
+        running: page.favorites && page.visible
+        onTriggered: { page.now = Date.now(); Schedule.loadLists() }
+    }
+    function countdown(key) {
+        const n = Schedule.revision >= 0 ? Schedule.next(key) : ({})
+        if (n.at === undefined) return ""
+        const left = (n.at - now) / 1000
+        return "Серія " + n.episode + " · " + (left > 0 ? Theme.countdown(left, true) : "вийшла")
+    }
+
     // Typing debounce: the request goes out once the user pauses
     Timer {
         id: searchDebounce
@@ -387,6 +403,7 @@ Item {
                 poster: cell.poster
                 rating: cell.rating
                 fresh: Library.revision >= 0 ? Library.fresh(cell.key) : 0
+                countdown: page.favorites ? page.countdown(cell.key) : ""
                 meta: [cell.year > 0 ? cell.year : "",
                        page.favorites || page.everywhere ? cell.providerName : (cell.ageRating || cell.status)]
                       .filter(s => s !== "").join("  ·  ")

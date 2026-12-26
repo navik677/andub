@@ -9,6 +9,7 @@ Item {
     property string poster
     property string rating
     property string meta
+    property string countdown       // "Серія 13 · 2 дн 4 год"
     property int fresh: 0   // new episodes since the title was last opened
     property real entranceDelay: -1   // ms; < 0 means appear without the staggered rise
     signal clicked()
@@ -23,7 +24,7 @@ Item {
     Component.onCompleted: entranceDelay >= 0 ? enter.start() : fadeIn.start()
     SequentialAnimation {
         id: enter
-        PauseAnimation { duration: card.entranceDelay }
+        PauseAnimation { duration: Math.max(0, card.entranceDelay) }
         ParallelAnimation {
             NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 320; easing.type: Easing.OutCubic }
             NumberAnimation { target: lift; property: "y"; from: 14; to: 0; duration: 420; easing.type: Easing.OutCubic }
@@ -96,6 +97,33 @@ Item {
                 color: Theme.onAccent
                 font.pixelSize: Theme.fontXs
                 font.weight: Font.Bold
+            }
+        }
+        // Until the next episode
+        Rectangle {
+            visible: card.countdown !== ""
+            x: 8
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 8
+            height: 24
+            width: Math.min(parent.width - 16, airRow.implicitWidth + 14)
+            radius: Theme.radiusSm
+            color: Qt.rgba(0.06, 0.06, 0.07, 0.78)
+            Row {
+                id: airRow
+                x: 7
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                Icon { anchors.verticalCenter: parent.verticalCenter; name: "clock"; size: 13; color: "#f2f2f4" }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, posterBox.width - 16 - 14 - 17)
+                    text: card.countdown
+                    color: "#f2f2f4"
+                    font.pixelSize: Theme.fontXs
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
             }
         }
     }

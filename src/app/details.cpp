@@ -5,6 +5,7 @@
 #include "player_session.hpp"
 #include "provider_registry.hpp"
 #include "recent.hpp"
+#include "schedule.hpp"
 #include "../services/download_service.hpp"
 #include "../services/favorites_manager.hpp"
 #include "../services/history_manager.hpp"
@@ -23,6 +24,7 @@ Details::Details(Anime anime, std::shared_ptr<BaseProvider> provider, QObject* p
     connect(&episodes_, &QAbstractItemModel::dataChanged, this, &Details::progressChanged);
     connect(&episodes_, &QAbstractItemModel::modelReset, this, &Details::progressChanged);
     reload();
+    Schedule::instance()->request(anime_, true);
 
     // Some providers only return the full synopsis from the title page
     if (anime_.description.empty()) {

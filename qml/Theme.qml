@@ -67,6 +67,16 @@ QtObject {
         if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return few
         return many
     }
+    // Time left until an episode: "3 дн 04:12:33", "04:12:33"; brief: "3 дн 4 год", "4 год 12 хв"
+    function countdown(sec, brief) {
+        sec = Math.max(0, Math.floor(sec))
+        const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60)
+        const two = n => (n < 10 ? "0" : "") + n
+        if (!brief) return (d > 0 ? d + " дн " : "") + two(h) + ":" + two(m) + ":" + two(sec % 60)
+        if (d > 0) return d + " дн" + (h > 0 && d < 10 ? " " + h + " год" : "")
+        if (h > 0) return h + " год" + (m > 0 ? " " + m + " хв" : "")
+        return Math.max(1, m) + " хв"
+    }
     function formatTime(sec) {
         if (!(sec > 0)) sec = 0
         sec = Math.floor(sec)
